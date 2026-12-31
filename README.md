@@ -85,7 +85,7 @@ npm run chat   # talk to the agent by typing: orders are saved in Supabase for r
 npm test       # needs no account
 ```
 
-The agent uses Gemma 4 through the Gemini API, which has a free tier. Set `LLM_MODEL` in `.env` to use
+The agent uses Gemini 3.5 Flash Lite through the Gemini API, which has a free tier. Set `LLM_MODEL` in `.env` to use
 another Gemini API model.
 
 ## Planned architecture
@@ -103,7 +103,7 @@ flowchart TB
     Agent --> Rooms
     Agent --> Contact
   end
-  Agent <-->|text and tool calls| LLM["LLM<br/>Gemma 4"]
+  Agent <-->|text and tool calls| LLM["LLM<br/>Gemini 3.5 Flash Lite"]
   Food <--> DB[("Supabase<br/>menu, guests, orders, rooms, bookings")]
   Rooms <--> DB
   Contact -->|through Twilio| People["Guests and staff"]
@@ -111,7 +111,7 @@ flowchart TB
 ```
 
 - **Twilio** listens and speaks. It turns speech into text, text into speech, and detects interruptions.
-- **The LLM** (Gemma 4) understands the caller and decides what to do. It never touches the database.
+- **The LLM** (Gemini 3.5 Flash Lite) understands the caller and decides what to do. It never touches the database.
 - **Our tools** do the work and enforce the rules, such as not placing an order before the caller answers.
 - **The agent** does not depend on Twilio, so it can be tested by typing before any phone call.
 

@@ -4,11 +4,11 @@ import { toolDescriptions } from "../tools/index.ts";
 /** Sends the conversation to the LLM and returns its answer: words, tool requests, or both. */
 export type AskLlm = (systemPrompt: string, conversation: Content[]) => Promise<Content | undefined>;
 
-/** Connects to Gemma, or to a Gemini model, with the settings in .env. */
+/** Connects to Gemini, or to a Gemma model, with the settings in .env. */
 export function connectLlm(): AskLlm {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("Set GEMINI_API_KEY in .env (see .env.example).");
-  const model = process.env.LLM_MODEL || "gemma-4-26b-a4b-it";
+  const model = process.env.LLM_MODEL || "gemini-3.5-flash-lite";
   // Retries cover short rate limits. A caller will not wait for more than a few seconds.
   const ai = new GoogleGenAI({ apiKey, httpOptions: { retryOptions: { attempts: 3 } } });
 
