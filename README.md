@@ -6,7 +6,8 @@ an order, and book a room, all in one call.
 Built for Track 1 (The Voice AI Agent) of the
 [Twilio Voice AI Hackathon](https://twilio.devpost.com/).
 
-> **Status:** planning. Nothing described here is built yet.
+> **Status:** early. The agent takes food orders by typed chat. The phone connection and room booking
+> are not built yet.
 
 ## What the agent does
 
@@ -62,20 +63,107 @@ Check availability and price, hold a room, and send an SMS confirmation.
 
 Not included: payments, real hotel systems, other languages.
 
-## Planned design
+## Food ordering tools
+
+The LLM does not touch the database. It asks for a tool, and `callTool` in `src/tools/index.ts` runs it.
+
+| Tool | What it does |
+|---|---|
+| `get_menu` | Lists the dishes available now, with prices and allergens |
+| `check_guest` | Checks the room number and last name |
+| `create_order` | Returns a summary to read back, then saves the order after the caller says yes |
+| `cancel_order` | Cancels an order that the kitchen has not started |
+
+## Run it
+
+Use Node.js 22.18 or later. Copy `.env.example` to `.env` and fill it in, then:
+
+```bash
+npm install
+npm run try    # plays a sample call without an LLM: saves a real order in Supabase, then cancels it
+npm run chat   # talk to the agent by typing: orders are saved in Supabase for real
+npm test       # needs no account
+```
+
+The agent uses Gemma 4 through the Gemini API, which has a free tier. Set `LLM_MODEL` in `.env` to use
+another Gemini API model.
+
+## Planned architecture
 
 ```mermaid
-flowchart LR
-  Caller <-->|phone call| Twilio["Twilio number +<br/>Conversation Relay"]
-  Twilio <-->|text| Agent["Voice agent"]
-  Agent <--> LLM["AI model"]
-  Agent <--> Tools["Orders, bookings,<br/>SMS, transfer"]
-  Tools --> Board["Live board"]
+flowchart TB
+  Caller["Caller"] <-->|voice| Twilio["Twilio number +<br/>Conversation Relay"]
+  Twilio <-->|JSON over WebSocket| Agent
+  subgraph Server["Our server"]
+    Agent["Agent<br/>keeps the conversation"]
+    Food["Food ordering<br/>create, check, change, cancel"]
+    Rooms["Room booking<br/>availability, hold"]
+    Contact["Contact<br/>SMS, call transfer"]
+    Agent --> Food
+    Agent --> Rooms
+    Agent --> Contact
+  end
+  Agent <-->|text and tool calls| LLM["LLM<br/>Gemma 4"]
+  Food <--> DB[("Supabase<br/>menu, guests, orders, rooms, bookings")]
+  Rooms <--> DB
+  Contact -->|through Twilio| People["Guests and staff"]
+  DB --> Board["Live board"]
 ```
+
+- **Twilio** listens and speaks. It turns speech into text, text into speech, and detects interruptions.
+- **The LLM** (Gemma 4) understands the caller and decides what to do. It never touches the database.
+- **Our tools** do the work and enforce the rules, such as not placing an order before the caller answers.
+- **The agent** does not depend on Twilio, so it can be tested by typing before any phone call.
+
+### Messages between Twilio and the server
+
+When a call arrives, Twilio sends an HTTP request to `/voice`, and the server answers with TwiML (XML)
+that contains the WebSocket address. From then on, both sides exchange JSON messages.
+
+| `type` | Direction | Meaning |
+|---|---|---|
+| `setup` | Twilio → server | Connected, with the call ID and the caller's number |
+| `prompt` | Twilio → server | What the caller said, as text |
+| `interrupt` | Twilio → server | The caller cut in, with the part of the reply they had heard |
+| `error` | Twilio → server | Something went wrong in the session |
+| `text` | Server → Twilio | Words to speak to the caller |
+| `end` | Server → Twilio | End the session, to hang up or hand over to staff |
+
+The caller finishes speaking:
+
+```json
+{ "type": "prompt", "voicePrompt": "Two beef noodle soups, please.", "lang": "en-US", "last": true }
+```
+
+The server passes `voicePrompt` to the LLM and streams the reply back in pieces, so that the caller hears
+it sooner:
+
+```json
+{ "type": "text", "token": "Two beef noodle soups. ", "last": false }
+```
+
+```json
+{ "type": "text", "token": "Any food allergies?", "last": true }
+```
+
+### Placing a food order
+
+```mermaid
+flowchart TB
+  Ask["Caller says what they want"] --> Check["Check the guest, availability and allergies"]
+  Check --> Read["Read back the dishes, total and delivery time"]
+  Read --> Yes{"Caller agrees?"}
+  Yes -->|changes their mind| Check
+  Yes -->|yes| Save["Save the order in Supabase and give the order number"]
+```
+
+### Folders
 
 | Folder | Purpose |
 |---|---|
 | `src/agent/` | Conversation and decisions |
 | `src/tools/` | Actions such as ordering and booking |
 | `src/twilio/` | Phone connection |
+| `src/chat.ts` | Typed chat with the agent |
+| `src/try-tools.ts` | A sample call that runs the tools without an LLM |
 | `test/` | Tests |
