@@ -11,6 +11,24 @@ Built for Track 1 (The Voice AI Agent) of the
 > mocked in `src/tools/sms.ts` (needs real Twilio `fetch` integration), and the Twilio phone
 > connection is not built yet.
 
+## Live operations board
+
+Run `npm run board:demo` and open [the demo](http://127.0.0.1:3211/board) for sample orders and
+bookings. Changes stay in memory until the server restarts. No credentials are needed.
+
+Run `npm run board` and open [the live board](http://127.0.0.1:3210/board) to use the same Supabase
+database as the agent. Set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in `.env`. The food ordering
+tables and their foreign keys must already exist. Apply `supabase/schema.sql` for bookings.
+Use `BOARD_PORT` to override the port.
+
+- The browser polls two seconds after each response and highlights changed cards. Each column
+  covers the latest 100 records by ID. Counts show open orders and held or confirmed bookings
+  within that window, before search and filters. Delivery times use the browser's time zone.
+- **Start preparing** and **Mark delivered** update real orders in live mode. Only orders still
+  at the displayed stage can advance. Once preparation starts, the agent rejects changes and cancellations.
+- The server binds to loopback only. It displays guest contact information and has no staff login.
+  Keep it local and separate from any public Twilio webhook or tunnel.
+
 ## What the agent does
 
 | Task | What it asks or checks | Result |

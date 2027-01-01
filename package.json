@@ -11,7 +11,9 @@
     "try": "node --env-file-if-exists=.env src/try-tools.ts",
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc",
-    "chat": "node --env-file-if-exists=.env src/chat.ts"
+    "chat": "node --env-file-if-exists=.env src/chat.ts",
+    "board": "node --env-file-if-exists=.env src/board/server.ts",
+    "board:demo": "node src/board/server.ts --demo"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",
