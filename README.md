@@ -6,8 +6,10 @@ an order, and book a room, all in one call.
 Built for Track 1 (The Voice AI Agent) of the
 [Twilio Voice AI Hackathon](https://twilio.devpost.com/).
 
-> **Status:** early. The agent takes food orders by typed chat. The phone connection and room booking
-> are not built yet.
+> **Status:** in progress. The agent handles food ordering (create, check, change, cancel) and room
+> booking (check availability, hold, check, cancel) by typed chat. SMS confirmation is currently
+> mocked in `src/tools/sms.ts` (needs real Twilio `fetch` integration), and the Twilio phone
+> connection is not built yet.
 
 ## What the agent does
 
@@ -63,25 +65,31 @@ Check availability and price, hold a room, and send an SMS confirmation.
 
 Not included: payments, real hotel systems, other languages.
 
-## Food ordering tools
+## Agent tools
 
 The LLM does not touch the database. It asks for a tool, and `callTool` in `src/tools/index.ts` runs it.
 
 | Tool | What it does |
 |---|---|
 | `get_menu` | Lists the dishes available now, with prices and allergens |
-| `check_guest` | Checks the room number and last name |
+| `check_guest` | Checks the room number and last name (required for room service orders) |
 | `create_order` | Returns a summary to read back, then saves the order after the caller says yes |
+| `get_orders` | Lists or inspects this room's food orders, statuses, totals and whether they can still be changed |
+| `update_order` | Reads back changes and updates a `received` order in place (keeps the same order number) |
 | `cancel_order` | Cancels an order that the kitchen has not started |
+| `check_rooms` | Checks room availability, nightly rates and total price for a stay (works for any caller) |
+| `create_booking` | Returns a booking summary, holds a room after a yes, and triggers SMS confirmation *(SMS currently mocked — TODO: add Twilio REST `fetch` in `src/tools/sms.ts`)* |
+| `get_bookings` | Lists or inspects room bookings matching a caller's phone number |
+| `cancel_booking` | Cancels a held room booking matching the booking number and phone number |
 
 ## Run it
 
-Use Node.js 22.18 or later. Copy `.env.example` to `.env` and fill it in, then:
+Use Node.js 22.18 or later. Run `supabase/schema.sql` in Supabase SQL Editor to create the room booking tables (`room_types`, `bookings`) and sample room types. Copy `.env.example` to `.env` and fill it in, then:
 
 ```bash
 npm install
-npm run try    # plays a sample call without an LLM: saves a real order in Supabase, then cancels it
-npm run chat   # talk to the agent by typing: orders are saved in Supabase for real
+npm run try    # plays a sample call without an LLM: exercises orders and bookings in Supabase, then cancels both
+npm run chat   # talk to the agent by typing: orders and bookings are saved in Supabase for real
 npm test       # needs no account
 ```
 

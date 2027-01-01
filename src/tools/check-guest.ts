@@ -3,7 +3,8 @@ import { defineTool, ToolRefusal } from "./tool.ts";
 
 export const checkGuest = defineTool({
   name: "check_guest",
-  description: "Check the caller's room number and last name. Needed once per call, before creating or canceling an order.",
+  description:
+    "Check the caller's room number and last name. Needed once per call before creating, checking, changing, or canceling a food order.",
   schema: z.object({
     room_number: z.string().describe("Digits only, such as 1208"),
     last_name: z.string(),
@@ -22,8 +23,9 @@ export const checkGuest = defineTool({
       throw new ToolRefusal("No guest matches. Ask for the room number again and have them spell the last name.");
     }
 
-    call.guest = { id: guest.id, room: guest.room_number };
+    call.guest = { id: guest.id, room: guest.room_number, lastName: guest.last_name };
     call.pendingOrder = undefined;
+    call.pendingOrderUpdate = undefined;
     return { verified: true };
   },
 });

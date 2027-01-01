@@ -1,15 +1,37 @@
 import { z } from "zod";
 import type { Database } from "./database.ts";
 
+export interface PendingConfirmation {
+  details: string;
+  turn: number;
+}
+
+export interface SmsDelivery {
+  sent: boolean;
+  mocked: boolean;
+  provider: string;
+  preview: string;
+}
+
+export type SmsSender = (to: string, body: string) => Promise<SmsDelivery>;
+
 /** What the tools remember during one phone call. */
 export interface Call {
   db: Database;
   /** How many times the caller has spoken. The agent adds 1 each time. */
   turn: number;
   /** Set by check_guest. */
-  guest?: { id: number; room: string };
+  guest?: { id: number; room: string; lastName: string };
   /** The order last read back to the caller, waiting for a yes. */
-  pendingOrder?: { details: string; turn: number };
+  pendingOrder?: PendingConfirmation;
+  /** The order change last read back to the caller, waiting for a yes. */
+  pendingOrderUpdate?: PendingConfirmation;
+  /** The room booking last read back to the caller, waiting for a yes. */
+  pendingBooking?: PendingConfirmation;
+  /** Optional SMS sender override (defaults to the stub/mock sender in sms.ts). */
+  sendSms?: SmsSender;
+  /** Optional clock override for deterministic date checks in tests. */
+  now?: () => Date;
 }
 
 export interface Tool {

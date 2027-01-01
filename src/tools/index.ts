@@ -1,11 +1,28 @@
 import { z } from "zod";
+import { cancelBooking } from "./cancel-booking.ts";
 import { cancelOrder } from "./cancel-order.ts";
 import { checkGuest } from "./check-guest.ts";
+import { checkRooms } from "./check-rooms.ts";
+import { createBooking } from "./create-booking.ts";
 import { createOrder } from "./create-order.ts";
+import { getBookings } from "./get-bookings.ts";
 import { getMenu } from "./get-menu.ts";
+import { getOrders } from "./get-orders.ts";
 import { type Call, ToolRefusal } from "./tool.ts";
+import { updateOrder } from "./update-order.ts";
 
-export const tools = [getMenu, checkGuest, createOrder, cancelOrder];
+export const tools = [
+  getMenu,
+  checkGuest,
+  createOrder,
+  getOrders,
+  updateOrder,
+  cancelOrder,
+  checkRooms,
+  createBooking,
+  getBookings,
+  cancelBooking,
+];
 
 /** The list of tools to send to the LLM, so that it knows what it can ask for. */
 export const toolDescriptions = tools.map(({ name, description, schema }) => ({

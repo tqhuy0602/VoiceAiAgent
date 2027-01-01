@@ -13,7 +13,9 @@ const agent = new Agent({
   },
 });
 
-console.log('You are the caller. Type "bye" to hang up.\n\nAgent: Good day, room service. How may I help you?');
+console.log(
+  'You are the caller. Type "bye" to hang up.\n\nAgent: Good day, thank you for calling The Harbor Grand. How may I help you?',
+);
 const terminal = createInterface({ input: process.stdin, output: process.stdout, prompt: "You: " });
 let open = true;
 terminal.on("close", () => (open = false));

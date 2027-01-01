@@ -1,7 +1,7 @@
 import type { Content, Part } from "@google/genai";
 import type { Database } from "../tools/database.ts";
 import { callTool, type ToolResult } from "../tools/index.ts";
-import type { Call } from "../tools/tool.ts";
+import type { Call, SmsSender } from "../tools/tool.ts";
 import type { AskLlm } from "./llm.ts";
 import { systemPrompt } from "./prompt.ts";
 
@@ -15,13 +15,19 @@ export class Agent {
   readonly #askLlm: AskLlm;
   readonly #onTool: OnTool | undefined;
   readonly #call: Call;
-  readonly #prompt = systemPrompt(new Date());
+  readonly #prompt: string;
   readonly #conversation: Content[] = [];
 
-  constructor(options: { db: Database; askLlm: AskLlm; onTool?: OnTool }) {
+  constructor(options: { db: Database; askLlm: AskLlm; onTool?: OnTool; now?: () => Date; sendSms?: SmsSender }) {
     this.#askLlm = options.askLlm;
     this.#onTool = options.onTool;
-    this.#call = { db: options.db, turn: 0 };
+    this.#prompt = systemPrompt(options.now?.() ?? new Date());
+    this.#call = {
+      db: options.db,
+      turn: 0,
+      ...(options.now && { now: options.now }),
+      ...(options.sendSms && { sendSms: options.sendSms }),
+    };
   }
 
   /** Takes what the caller said and returns what to say back. */

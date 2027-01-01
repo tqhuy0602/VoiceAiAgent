@@ -2,6 +2,23 @@ import { createClient } from "@supabase/supabase-js";
 
 type Row = Record<string, any>;
 
+function matchesFilter(rowValue: unknown, expr: string): boolean {
+  const actual = rowValue === null || rowValue === undefined ? "" : String(rowValue);
+  if (expr.startsWith("eq.")) return actual === expr.slice(3);
+  if (expr.startsWith("neq.")) return actual !== expr.slice(4);
+  if (expr.startsWith("lt.")) return actual < expr.slice(3);
+  if (expr.startsWith("lte.")) return actual <= expr.slice(4);
+  if (expr.startsWith("gt.")) return actual > expr.slice(3);
+  if (expr.startsWith("gte.")) return actual >= expr.slice(4);
+  if (expr.startsWith("in.(") && expr.endsWith(")")) {
+    const inner = expr.slice(4, -1);
+    if (!inner) return false;
+    const values = inner.split(",").map((v) => v.replace(/^"(.*)"$/, "$1"));
+    return values.includes(actual);
+  }
+  return true;
+}
+
 /** A small in-memory stand-in for Supabase, so the tests need no account and touch no real orders. */
 export function fakeDatabase() {
   const tables: Record<string, Row[]> = {
@@ -17,6 +34,13 @@ export function fakeDatabase() {
     ],
     orders: [],
     order_items: [],
+    room_types: [
+      { id: "deluxe_city", name: "Deluxe City Room", description: "King bed with skyline views", max_guests: 2, price_per_night_usd: 220, total_rooms: 5, is_available: true },
+      { id: "premier_sea_view", name: "Premier Sea View Room", description: "Private balcony overlooking the harbor", max_guests: 3, price_per_night_usd: 340, total_rooms: 2, is_available: true },
+      { id: "harbor_suite", name: "Harbor Grand Suite", description: "Separate living room, panoramic view", max_guests: 4, price_per_night_usd: 580, total_rooms: 1, is_available: true },
+      { id: "penthouse_closed", name: "Penthouse", description: "Under renovation", max_guests: 4, price_per_night_usd: 1200, total_rooms: 1, is_available: false },
+    ],
+    bookings: [],
   };
   /** Name a table here to make inserts into it fail. */
   const broken = new Set<string>();
@@ -28,14 +52,21 @@ export function fakeDatabase() {
   const answer: typeof fetch = async (input, init) => {
     const url = new URL(String(input));
     const name = url.pathname.split("/").at(-1)!;
-    const filters = [...url.searchParams].filter(([, value]) => value.startsWith("eq."));
-    const matches = (row: Row) => filters.every(([column, value]) => String(row[column]) === value.slice(3));
+    const filters = [...url.searchParams].filter(
+      ([column]) => column !== "select" && column !== "order" && column !== "limit",
+    );
+    const matches = (row: Row) => filters.every(([column, expr]) => matchesFilter(row[column], expr));
     let rows = tables[name]!.filter(matches);
 
     if (init?.method === "POST") {
       if (broken.has(name)) return reply(500, { message: `${name} is broken` });
       const body = JSON.parse(String(init.body));
-      rows = [body].flat().map((row: Row) => ({ id: nextId++, ...(name === "orders" && { status: "received" }), ...row }));
+      rows = [body].flat().map((row: Row) => ({
+        id: nextId++,
+        ...(name === "orders" && { status: "received" }),
+        ...(name === "bookings" && { status: "held" }),
+        ...row,
+      }));
       tables[name]!.push(...rows);
     } else if (init?.method === "PATCH") {
       for (const row of rows) Object.assign(row, JSON.parse(String(init.body)));
