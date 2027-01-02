@@ -1,17 +1,18 @@
 import { z } from "zod";
-import { normalizePhoneNumber } from "./room-helpers.ts";
+import { isSameName, NO_BOOKING, normalizePhoneNumber } from "./room-helpers.ts";
 import { defineTool, ToolRefusal } from "./tool.ts";
 
 export const getBookings = defineTool({
   name: "get_bookings",
-  description: "Check room bookings using the caller's phone number, with an optional booking number.",
+  description: "Check room bookings. Requires the phone number and the full name on the booking.",
   schema: z.object({
     phone_number: z.string().describe("Phone number used when holding the room"),
-    booking_number: z.number().int().optional().describe("Leave out to list active bookings for this phone number"),
+    guest_name: z.string().describe("Full name on the booking, as the caller says it"),
+    booking_number: z.number().int().optional().describe("Leave out to list all active bookings"),
     include_canceled: z.boolean().default(false).describe("Include canceled bookings when listing"),
   }),
 
-  async run({ phone_number, booking_number, include_canceled }, call) {
+  async run({ phone_number, guest_name, booking_number, include_canceled }, call) {
     const phoneNumber = normalizePhoneNumber(phone_number);
 
     let query = call.db
@@ -25,13 +26,9 @@ export const getBookings = defineTool({
       query = query.neq("status", "canceled");
     }
 
-    const { data: bookings } = await query.throwOnError();
-    if (booking_number !== undefined && bookings.length === 0) {
-      throw new ToolRefusal("No booking matches that number and phone number.");
-    }
-    if (bookings.length === 0) {
-      return { phone_number: phoneNumber, bookings: [] };
-    }
+    const { data } = await query.throwOnError();
+    const bookings = data.filter((booking) => isSameName(booking.guest_name, guest_name));
+    if (bookings.length === 0) throw new ToolRefusal(NO_BOOKING);
 
     const { data: roomTypes } = await call.db.from("room_types").select("id, name").throwOnError();
     const roomNames = new Map<string, string>(roomTypes.map((room) => [room.id as string, room.name as string]));

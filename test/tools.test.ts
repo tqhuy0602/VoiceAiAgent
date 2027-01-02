@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { callTool, toolDescriptions } from "../src/tools/index.ts";
+import { isSameName } from "../src/tools/room-helpers.ts";
 import type { Call } from "../src/tools/tool.ts";
 import { fakeDatabase } from "./fake-database.ts";
 
@@ -299,23 +300,48 @@ test("create_booking is refused when another call takes the last room first", as
   assert.equal(tables.bookings!.length, 0);
 });
 
-test("get_bookings and cancel_booking verify phone number and release room inventory", async () => {
-  const { book, use, tables } = startCall();
+test("bookings are found by phone number and full name, however the caller says them", async () => {
+  const { book, use } = startCall();
   const { booking_number } = (await book()).result;
 
-  const found = (await use("get_bookings", { phone_number: "+1 555-010-2027" })).result;
-  assert.equal(found.bookings.length, 1);
-  assert.equal(found.bookings[0].booking_number, booking_number);
-  assert.equal(found.bookings[0].can_cancel, true);
+  for (const phone_number of ["+1 555-010-2027", "1 555 010 2027", "(555) 010-2027", "001 555 010 2027"]) {
+    const { result } = await use("get_bookings", { phone_number, guest_name: "carter, ALEX" });
+    assert.equal(result.bookings[0].booking_number, booking_number);
+    assert.equal(result.bookings[0].can_cancel, true);
+  }
 
-  // Wrong phone number cannot view by ID or cancel.
-  assert.match((await use("get_bookings", { phone_number: "+1 555-999-9999", booking_number })).error, /No booking matches/);
-  assert.match((await use("cancel_booking", { phone_number: "+1 555-999-9999", booking_number })).error, /No booking matches/);
+  // A wrong phone number and a wrong name get the same answer, even with the right booking number.
+  const phone_number = BOOKING.phone_number;
+  const wrongPhone = await use("get_bookings", { phone_number: "+1 555-999-9999", guest_name: "Alex Carter", booking_number });
+  const wrongName = await use("get_bookings", { phone_number, guest_name: "Alex", booking_number });
+  assert.match(wrongPhone.error, /No booking matches/);
+  assert.deepEqual(wrongPhone, wrongName);
+  assert.match((await use("get_bookings", { phone_number: "010-2027", guest_name: "Alex Carter" })).error, /not complete/);
+});
 
-  // Correct phone number cancels the held booking.
-  assert.equal((await use("cancel_booking", { phone_number: "+15550102027", booking_number })).result.canceled, true);
+test("names match without accents and in either order", () => {
+  assert.equal(isSameName("Nguyễn Văn Đức", "duc nguyen van"), true);
+  assert.equal(isSameName("Alex Carter", "Alex Carson"), false);
+  assert.equal(isSameName("", "..."), false);
+});
+
+test("cancel_booking needs the right caller and a yes, and frees the room", async () => {
+  const { book, call, use, tables } = startCall();
+  const { booking_number } = (await book()).result;
+  const owner = { booking_number, phone_number: "555-010-2027", guest_name: "Alex Carter" };
+
+  assert.match((await use("cancel_booking", { ...owner, phone_number: "+1 555-999-9999", confirmed: false })).error, /No booking matches/);
+  assert.match((await use("cancel_booking", { ...owner, guest_name: "Sam Lee", confirmed: false })).error, /No booking matches/);
+
+  // Asking first is enforced, even if the LLM says confirmed right away.
+  assert.equal((await use("cancel_booking", { ...owner, confirmed: true })).result.canceled, false);
+  assert.match((await use("cancel_booking", { ...owner, confirmed: true })).error, /not answered/);
+  assert.equal(tables.bookings![0]!.status, "held");
+
+  call.turn += 1;
+  assert.equal((await use("cancel_booking", { ...owner, confirmed: true })).result.canceled, true);
   assert.equal(tables.bookings![0]!.status, "canceled");
-  assert.match((await use("cancel_booking", { phone_number: "+15550102027", booking_number })).error, /canceled/);
+  assert.match((await use("cancel_booking", { ...owner, confirmed: false })).error, /canceled/);
 });
 
 test("bad input and unknown tools come back as errors", async () => {

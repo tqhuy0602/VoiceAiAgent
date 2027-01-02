@@ -100,8 +100,8 @@ The LLM does not touch the database. It asks for a tool, and `callTool` in `src/
 | `cancel_order` | Cancels an order that the kitchen has not started |
 | `check_rooms` | Checks room availability, nightly rates and total price for a stay (works for any caller) |
 | `create_booking` | Returns a booking summary and holds a room after a yes |
-| `get_bookings` | Lists or inspects room bookings matching a caller's phone number |
-| `cancel_booking` | Cancels a held room booking matching the booking number and phone number |
+| `get_bookings` | Lists or inspects room bookings matching a phone number and the full name on the booking |
+| `cancel_booking` | Reads the booking back, then cancels it after a yes (needs the booking number, phone number and full name) |
 
 ## Run it
 

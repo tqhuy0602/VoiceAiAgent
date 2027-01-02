@@ -88,11 +88,25 @@ export function countPeakOccupancy(bookings: readonly BookingDateSpan[], checkIn
   return peak;
 }
 
-/** Normalizes a phone number and ensures it has 7 to 15 digits (optionally prefixed with '+'). */
+/**
+ * Writes a phone number one way, such as +15550102027, so a booking is found however the caller says it.
+ * Ten digits without a country code are taken as a US number, like the hotel's own.
+ */
 export function normalizePhoneNumber(raw: string): string {
-  const cleaned = raw.trim().replace(/[\s().-]+/g, "");
-  if (!/^\+?\d{7,15}$/.test(cleaned)) {
-    throw new ToolRefusal("Please ask the caller for a valid phone number with at least 7 digits.");
-  }
-  return cleaned;
+  const cleaned = raw.trim().replace(/[\s().-]+/g, "").replace(/^00/, "+");
+  if (/^\+[1-9]\d{7,14}$/.test(cleaned)) return cleaned;
+  if (/^1?[2-9]\d{9}$/.test(cleaned)) return `+1${cleaned.slice(-10)}`;
+  throw new ToolRefusal("This phone number is not complete. Ask for it again, with the country code if it is not a US number.");
 }
+
+/** Compares full names, ignoring case, accents and the order of first and last name. */
+export function isSameName(a: string, b: string): boolean {
+  const words = (name: string) =>
+    name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replaceAll("đ", "d").match(/\p{L}+/gu)?.sort().join(" ");
+  const first = words(a);
+  return first !== undefined && first === words(b);
+}
+
+/** One message for a wrong number, phone or name, so callers cannot find out what other guests booked. */
+export const NO_BOOKING =
+  "No booking matches. Ask for the phone number again and have them spell the full name on the booking.";

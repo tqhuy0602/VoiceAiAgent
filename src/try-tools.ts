@@ -74,5 +74,9 @@ callerSays("Yes, please hold it.");
 const { booking_number } = await use("create_booking", { ...booking, confirmed: true });
 
 callerSays("Can you check my booking and cancel it for this test?");
-await use("get_bookings", { phone_number: "+1 555-010-2027" });
-await use("cancel_booking", { booking_number, phone_number: "+1 555-010-2027" });
+const owner = { phone_number: "555-010-2027", guest_name: "Alex Carter" };
+await use("get_bookings", owner);
+await use("cancel_booking", { booking_number, ...owner, confirmed: false });
+
+callerSays("Yes, cancel it.");
+await use("cancel_booking", { booking_number, ...owner, confirmed: true });

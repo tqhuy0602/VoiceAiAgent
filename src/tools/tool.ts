@@ -28,6 +28,8 @@ export interface Call {
   pendingOrderUpdate?: PendingConfirmation;
   /** The room booking last read back to the caller, waiting for a yes. */
   pendingBooking?: PendingConfirmation;
+  /** The booking the caller was last asked about canceling, waiting for a yes. */
+  pendingCancellation?: PendingConfirmation;
   /** Not used yet. SMS will be added later. */
   sendSms?: SmsSender;
   /** Optional clock override for deterministic date checks in tests. */
