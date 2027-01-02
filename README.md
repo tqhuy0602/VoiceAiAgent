@@ -7,9 +7,8 @@ Built for Track 1 (The Voice AI Agent) of the
 [Twilio Voice AI Hackathon](https://twilio.devpost.com/).
 
 > **Status:** in progress. The agent handles food ordering (create, check, change, cancel) and room
-> booking (check availability, hold, check, cancel) by typed chat. SMS confirmation is currently
-> mocked in `src/tools/sms.ts` (needs real Twilio `fetch` integration), and the Twilio phone
-> connection is not built yet.
+> booking (check availability, hold, check, cancel) by typed chat. The Twilio phone connection is not
+> built yet, and SMS confirmation will come later.
 
 ## Live operations board
 
@@ -36,7 +35,7 @@ Use `BOARD_PORT` to override the port.
 | Order food | Room number, name, dishes, quantities, allergies, delivery time | Order sent to the kitchen |
 | Confirm the order | Reads back the order and total, then waits for a yes | Order number and estimated delivery time |
 | Change, cancel or check an order | Finds the order and whether the kitchen has started it | Order updated, or the reason it cannot be |
-| Book a room | Dates, number of guests, room type | Availability and price, room held, SMS confirmation |
+| Book a room | Dates, number of guests, room type | Availability and price, room held |
 | Reach a person | The caller asks, or the request is beyond the agent | Call transferred with a short summary |
 
 ## Example call
@@ -73,7 +72,7 @@ Use `BOARD_PORT` to override the port.
 
 ### 2. Room booking (later)
 
-Check availability and price, hold a room, and send an SMS confirmation.
+Check availability and price, and hold a room. SMS confirmation comes later.
 
 ## First version
 
@@ -96,7 +95,7 @@ The LLM does not touch the database. It asks for a tool, and `callTool` in `src/
 | `update_order` | Reads back changes and updates a `received` order in place (keeps the same order number) |
 | `cancel_order` | Cancels an order that the kitchen has not started |
 | `check_rooms` | Checks room availability, nightly rates and total price for a stay (works for any caller) |
-| `create_booking` | Returns a booking summary, holds a room after a yes, and triggers SMS confirmation *(SMS currently mocked — TODO: add Twilio REST `fetch` in `src/tools/sms.ts`)* |
+| `create_booking` | Returns a booking summary and holds a room after a yes |
 | `get_bookings` | Lists or inspects room bookings matching a caller's phone number |
 | `cancel_booking` | Cancels a held room booking matching the booking number and phone number |
 
@@ -124,7 +123,7 @@ flowchart TB
     Agent["Agent<br/>keeps the conversation"]
     Food["Food ordering<br/>create, check, change, cancel"]
     Rooms["Room booking<br/>availability, hold"]
-    Contact["Contact<br/>SMS, call transfer"]
+    Contact["Contact<br/>call transfer, SMS later"]
     Agent --> Food
     Agent --> Rooms
     Agent --> Contact

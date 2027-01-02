@@ -1,12 +1,11 @@
 import { z } from "zod";
-import { type BookingDateSpan, countPeakOccupancy, formatBookingSms, parseAndValidateStay } from "./room-helpers.ts";
-import { deliverSms, normalizePhoneNumber } from "./sms.ts";
+import { type BookingDateSpan, countPeakOccupancy, normalizePhoneNumber, parseAndValidateStay } from "./room-helpers.ts";
 import { defineTool, ToolRefusal } from "./tool.ts";
 
 /**
  * Works in two steps, so no room is held without a yes:
  * 1. confirmed: false checks availability and price, and returns a summary to read back.
- * 2. confirmed: true holds the room once the caller has answered, then triggers SMS confirmation.
+ * 2. confirmed: true holds the room once the caller has answered.
  */
 export const createBooking = defineTool({
   name: "create_booking",
@@ -18,7 +17,7 @@ export const createBooking = defineTool({
     check_out: z.string().describe("Check-out date in YYYY-MM-DD format"),
     num_guests: z.number().int().min(1).max(10),
     guest_name: z.string().trim().min(2).describe("Guest full name for the reservation"),
-    phone_number: z.string().describe("Phone number for the SMS confirmation"),
+    phone_number: z.string().describe("Phone number for the reservation"),
     special_requests: z.string().optional().describe("Optional requests such as high floor or late check-in"),
     confirmed: z.boolean().describe("True only after the caller said yes to the summary"),
   }),
@@ -112,28 +111,11 @@ export const createBooking = defineTool({
       .single()
       .throwOnError();
 
-    const smsBody = formatBookingSms({
-      bookingNumber: saved.id,
-      roomTypeName: room.name as string,
-      checkIn,
-      checkOut,
-      nights,
-      totalUsd,
-    });
-    const sms = await deliverSms(call, phoneNumber, smsBody);
-
     return {
       saved: true,
       booking_number: saved.id,
       status: "held",
       ...summary,
-      sms_sent: sms.sent,
-      sms_mocked: sms.mocked,
-      sms_note: sms.mocked
-        ? "SMS confirmation is currently mocked (not sent to a real phone yet). Give the caller the booking number aloud."
-        : sms.sent
-          ? "SMS confirmation sent."
-          : "SMS confirmation could not be sent right now. Give the caller the booking number aloud.",
     };
   },
 });

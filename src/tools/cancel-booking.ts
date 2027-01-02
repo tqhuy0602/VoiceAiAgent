@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { normalizePhoneNumber } from "./sms.ts";
+import { normalizePhoneNumber } from "./room-helpers.ts";
 import { defineTool, ToolRefusal } from "./tool.ts";
 
 export const cancelBooking = defineTool({

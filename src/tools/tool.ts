@@ -28,7 +28,7 @@ export interface Call {
   pendingOrderUpdate?: PendingConfirmation;
   /** The room booking last read back to the caller, waiting for a yes. */
   pendingBooking?: PendingConfirmation;
-  /** Optional SMS sender override (defaults to the stub/mock sender in sms.ts). */
+  /** Not used yet. SMS will be added later. */
   sendSms?: SmsSender;
   /** Optional clock override for deterministic date checks in tests. */
   now?: () => Date;

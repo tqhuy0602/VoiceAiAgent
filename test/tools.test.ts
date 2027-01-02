@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { callTool, toolDescriptions } from "../src/tools/index.ts";
-import type { Call, SmsSender } from "../src/tools/tool.ts";
+import type { Call } from "../src/tools/tool.ts";
 import { fakeDatabase } from "./fake-database.ts";
 
 const FIXED_NOW = new Date("2027-01-10T15:00:00Z"); // 2027-01-10 10:00 America/New_York
@@ -15,13 +15,12 @@ const BOOKING = {
   phone_number: "+1 (555) 010-2027",
 };
 
-function startCall(options?: { sendSms?: SmsSender }) {
+function startCall() {
   const database = fakeDatabase();
   const call: Call = {
     db: database.db,
     turn: 1,
     now: () => FIXED_NOW,
-    ...(options?.sendSms && { sendSms: options.sendSms }),
   };
   const use = async (name: string, input: object = {}): Promise<any> => callTool(name, input, call);
   const checkIn = () => use("check_guest", { room_number: "1208", last_name: "carter" });
@@ -262,7 +261,7 @@ test("check_rooms works without check_guest, validates dates, and computes per-n
   assert.equal(res.rooms[0].total_usd, 340 * 4);
 });
 
-test("create_booking enforces two-step confirmation, works for outside callers, and uses mocked SMS by default", async () => {
+test("create_booking enforces two-step confirmation and works for outside callers", async () => {
   const { use, call, book, tables } = startCall();
 
   // Same-turn confirmation is blocked.
@@ -277,8 +276,6 @@ test("create_booking enforces two-step confirmation, works for outside callers, 
   assert.equal(saved.nights, 2);
   assert.equal(saved.total_usd, 680);
   assert.equal(saved.phone_number, "+15550102027");
-  assert.equal(saved.sms_sent, false);
-  assert.equal(saved.sms_mocked, true);
   assert.equal(tables.bookings![0]!.guest_id, null);
 
   // Second booking fills the 2nd premier_sea_view room; a 3rd booking must be refused as sold out.
@@ -286,24 +283,13 @@ test("create_booking enforces two-step confirmation, works for outside callers, 
   assert.match((await use("create_booking", { ...BOOKING, guest_name: "Third Guest", confirmed: false })).error, /sold out/);
 });
 
-test("create_booking attaches guest_id when checked in and keeps booking even if SMS throws", async (t) => {
-  t.mock.method(console, "error", () => {});
-  const sentMessages: Array<{ to: string; body: string }> = [];
-  const { checkIn, book, tables } = startCall({
-    sendSms: async (to, body) => {
-      sentMessages.push({ to, body });
-      throw new Error("SMS gateway timeout");
-    },
-  });
+test("create_booking attaches guest_id when checked in", async () => {
+  const { checkIn, book, tables } = startCall();
 
   await checkIn();
   const { result } = await book();
   assert.equal(result.saved, true);
-  assert.equal(result.sms_sent, false);
-  assert.equal(result.sms_mocked, false);
   assert.equal(tables.bookings![0]!.guest_id, 1);
-  assert.equal(sentMessages.length, 1);
-  assert.match(sentMessages[0]!.body, /Premier Sea View Room/);
 });
 
 test("get_bookings and cancel_booking verify phone number and release room inventory", async () => {

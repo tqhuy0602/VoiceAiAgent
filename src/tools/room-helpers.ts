@@ -88,14 +88,11 @@ export function countPeakOccupancy(bookings: readonly BookingDateSpan[], checkIn
   return peak;
 }
 
-export function formatBookingSms(details: {
-  bookingNumber: number;
-  roomTypeName: string;
-  checkIn: string;
-  checkOut: string;
-  nights: number;
-  totalUsd: number;
-}): string {
-  const nightLabel = details.nights === 1 ? "1 night" : `${details.nights} nights`;
-  return `The Harbor Grand: Booking #${details.bookingNumber} is held for ${details.roomTypeName} (${details.checkIn} to ${details.checkOut}, ${nightLabel}, $${details.totalUsd}). No card required until check-in.`;
+/** Normalizes a phone number and ensures it has 7 to 15 digits (optionally prefixed with '+'). */
+export function normalizePhoneNumber(raw: string): string {
+  const cleaned = raw.trim().replace(/[\s().-]+/g, "");
+  if (!/^\+?\d{7,15}$/.test(cleaned)) {
+    throw new ToolRefusal("Please ask the caller for a valid phone number with at least 7 digits.");
+  }
+  return cleaned;
 }
