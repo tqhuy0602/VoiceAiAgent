@@ -17,8 +17,8 @@ bookings. Changes stay in memory until the server restarts. No credentials are n
 
 Run `npm run board` and open [the live board](http://127.0.0.1:3210/board) to use the same Supabase
 database as the agent. Set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in `.env`. The food ordering
-tables and their foreign keys must already exist. Apply `supabase/schema.sql` for bookings.
-It also upgrades older booking tables.
+tables and their foreign keys must already exist. Apply `supabase/schema.sql` for bookings
+and check-in. It also upgrades older booking tables.
 Use `BOARD_PORT` to override the port.
 
 - The browser polls two seconds after each response and highlights changed cards. Each column
@@ -26,6 +26,9 @@ Use `BOARD_PORT` to override the port.
   within that window, before search and filters. Delivery times use the browser's time zone.
 - **Start preparing** and **Mark delivered** update real orders in live mode. Only orders still
   at the displayed stage can advance. Once preparation starts, the agent rejects changes and cancellations.
+- **Check in** appears on a held or confirmed booking during its stay. The front desk enters the room number
+  and last name. The guest can then call to order food, because `check_guest` finds them. A room that already
+  has a guest is refused. There is no check-out yet, so a room stays taken until its guest is removed by hand.
 - The server binds to loopback only. It displays guest contact information and has no staff login.
   Keep it local and separate from any public Twilio webhook or tunnel.
 

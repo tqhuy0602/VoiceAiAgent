@@ -1,7 +1,9 @@
 ﻿import type { Database } from "../tools/database.ts";
+import { todayInHotelTimeZone } from "../tools/room-helpers.ts";
 
 export const transitions = { received: "preparing", preparing: "delivered" } as const;
 export type Stage = keyof typeof transitions;
+export type CheckInResult = "ok" | "not_found" | "wrong_status" | "wrong_date" | "room_occupied";
 
 export function liveBoard(db: Database) {
   return {
@@ -12,7 +14,7 @@ export function liveBoard(db: Database) {
           order_items(id,quantity,note,unit_price_usd,menu_item_id,menu_items(name))
         `).order("id", { ascending: false }).limit(100).abortSignal(AbortSignal.timeout(8000)).throwOnError(),
         db.from("bookings").select(`
-          id,status,guest_name,phone_number,check_in,check_out,nights,num_guests,
+          id,status,room_number,guest_name,phone_number,check_in,check_out,nights,num_guests,
           total_usd,special_requests,room_types(name)
         `).order("id", { ascending: false }).limit(100).abortSignal(AbortSignal.timeout(8000)).throwOnError(),
       ]);
@@ -22,6 +24,13 @@ export function liveBoard(db: Database) {
       const { data } = await db.from("orders").update({ status: transitions[from] })
         .eq("id", id).eq("status", from).select("id").abortSignal(AbortSignal.timeout(8000)).throwOnError();
       return data.length === 1;
+    },
+    /** The database checks the booking and the room, and saves everything in one step. */
+    async checkIn(id: number, roomNumber: string, lastName: string) {
+      const { data } = await db.rpc("check_in_booking", {
+        p_booking_id: id, p_room_number: roomNumber, p_last_name: lastName, p_today: todayInHotelTimeZone(new Date()),
+      }).abortSignal(AbortSignal.timeout(8000)).throwOnError();
+      return data as CheckInResult;
     },
   };
 }

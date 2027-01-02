@@ -16,6 +16,7 @@ create table if not exists bookings (
   id bigint generated always as identity primary key,
   room_type_id text not null references room_types(id),
   guest_id bigint references guests(id),
+  room_number text,
   guest_name text not null,
   phone_number text not null,
   check_in date not null,
@@ -47,6 +48,7 @@ begin
 
   alter table bookings
     add column if not exists guest_id bigint references guests(id),
+    add column if not exists room_number text,
     add column if not exists nights integer,
     add column if not exists total_usd numeric(10, 2),
     add column if not exists special_requests text;
@@ -68,7 +70,7 @@ begin
     execute format('alter table bookings drop constraint %I', old_check);
   end loop;
   alter table bookings add constraint bookings_status_check
-    check (status in ('held', 'confirmed', 'canceled'));
+    check (status in ('held', 'confirmed', 'checked_in', 'canceled'));
 end $$;
 
 create index if not exists idx_bookings_room_dates
@@ -86,3 +88,33 @@ select * from (values
   ('harbor_suite', 'Harbor Grand Suite', 'Separate living room, panoramic harbor view, butler service', 4, 580, 2, true)
 ) as sample
 where not exists (select from room_types);
+
+-- Checks a guest in: gives the booking a room number and adds the guest, so they can order food by phone.
+-- Everything happens in one transaction. Returns 'ok', or the reason it was refused.
+create or replace function check_in_booking(p_booking_id bigint, p_room_number text, p_last_name text, p_today date)
+returns text
+language plpgsql
+set search_path = public
+as $$
+declare
+  booking bookings%rowtype;
+  new_guest_id guests.id%type;
+begin
+  select * into booking from bookings where id = p_booking_id for update;
+  if not found then return 'not_found'; end if;
+  if booking.status not in ('held', 'confirmed') then return 'wrong_status'; end if;
+  if p_today < booking.check_in or p_today >= booking.check_out then return 'wrong_date'; end if;
+
+  -- Two desks cannot give out the same room at the same time.
+  perform pg_advisory_xact_lock(hashtext('check_in_room:' || p_room_number));
+  if exists (select from guests where room_number = p_room_number) then return 'room_occupied'; end if;
+
+  insert into guests (room_number, last_name) values (p_room_number, p_last_name) returning id into new_guest_id;
+  update bookings set status = 'checked_in', room_number = p_room_number, guest_id = new_guest_id
+  where id = p_booking_id;
+  return 'ok';
+end $$;
+
+-- Only our server may check guests in, not the public API keys.
+revoke execute on function check_in_booking(bigint, text, text, date) from public, anon, authenticated;
+grant execute on function check_in_booking(bigint, text, text, date) to service_role;

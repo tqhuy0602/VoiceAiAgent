@@ -14,7 +14,7 @@ const escape = value => String(value ?? "").replaceAll("&", "&amp;").replaceAll(
   .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 const note = text => text ? `<div class="note">${escape(text)}</div>` : "";
 const heading = (title, row) => `<div class="row"><strong>${escape(title)}</strong>
-  <small>#${escape(row.id)}</small><span class="status ${escape(row.status)}">${escape(row.status)}</span></div>`;
+  <small>#${escape(row.id)}</small><span class="status ${escape(row.status)}">${escape(row.status.replace("_", " "))}</span></div>`;
 
 function kitchen(row) {
   const due = new Date(row.deliver_at);
@@ -34,13 +34,20 @@ function kitchen(row) {
 }
 
 function desk(row) {
+  const arriving = ["held", "confirmed"].includes(row.status) && row.check_in <= data.today && data.today < row.check_out;
+  // Only a guess: the staff can correct it, since some names put the family name first.
+  const lastName = row.guest_name.trim().split(/\s+/).at(-1);
   return `${heading(row.guest_name, row)}
     <div class="meta">${escape(row.phone_number)}</div>
-    <b>${escape(row.room_types?.name)}</b>
+    <b>${escape(row.room_types?.name)}${row.room_number ? " · Room " + escape(row.room_number) : ""}</b>
     <div class="stay">${icon("calendar")}${day.format(new Date(row.check_in))} → ${day.format(new Date(row.check_out))}</div>
     ${note(row.special_requests)}
     <footer>${escape(row.nights)} night${row.nights === 1 ? "" : "s"} · ${escape(row.num_guests)} guest${row.num_guests === 1 ? "" : "s"}
-      <span class="price">${money.format(row.total_usd)}</span></footer>`;
+      <span class="price">${money.format(row.total_usd)}</span></footer>
+    ${arriving ? `<form data-id="${escape(row.id)}">
+      <label>Room number<input name="room_number" inputmode="numeric" pattern="[0-9]{1,5}" title="Digits only" autocomplete="off" required></label>
+      <label>Last name<input name="last_name" maxlength="80" autocomplete="off" value="${escape(lastName)}" required></label>
+      <button>${icon("check")}Check in</button></form>` : ""}`;
 }
 
 let data;
@@ -58,7 +65,7 @@ function render(previous) {
     const filter = $("#" + kind + " select").value.toLowerCase();
     const before = new Map(previous?.[kind].map(row => [row.id, JSON.stringify(row)]));
     const cards = new Map([...list.children].map(card => [card.dataset.id, card]));
-    const active = row => !["delivered", "canceled"].includes(row.status);
+    const active = row => !["delivered", "checked_in", "canceled"].includes(row.status);
     const rows = data[kind].filter(row => kind !== "orders" || row.order_items.length)
       .sort((a,b) => Number(active(b)) - Number(active(a)));
     const count = $("#" + kind + " .count");
@@ -118,24 +125,27 @@ async function refresh() {
   }
 }
 
-$("#orders").addEventListener("click", async event => {
-  const button = event.target.closest("button");
-  if (!button || busy || !online) return;
+/** Sends one change, shows what happened, and refreshes the board. */
+async function act(path, action, done, body) {
+  if (busy || !online) return;
   busy = true;
   clearTimeout(timer);
   revision++;
   render();
-  const { id, from } = button.dataset;
   let message;
   try {
-    const response = await fetch(`/board/orders/${id}/${from}`, {
-      method: "POST", headers: { "X-Board-Action": "advance" }, signal: AbortSignal.timeout(12000),
+    const response = await fetch(path, {
+      method: "POST", signal: AbortSignal.timeout(12000),
+      headers: { "X-Board-Action": action, ...(body && { "Content-Type": "application/json" }) },
+      ...(body && { body: JSON.stringify(body) }),
     });
-    if (response.status === 409) message = "Order already changed. Refreshing…";
-    else if (response.ok) message = `Order #${id} · ${from === "received" ? "Preparing" : "Delivered"}`;
+    if (response.ok) message = done;
+    else if (response.status === 409 && body) message = (await response.json()).error;
+    else if (response.status === 409) message = "Order already changed. Refreshing…";
+    else if (response.status === 400) message = "Enter a room number in digits and a last name.";
     else throw Error();
   } catch {
-    message = "Could not verify the update. Check the order before retrying.";
+    message = `Could not verify the update. Check the ${body ? "booking" : "order"} before retrying.`;
   }
   clearTimeout(toastTimer);
   $("#toast").textContent = message;
@@ -144,6 +154,19 @@ $("#orders").addEventListener("click", async event => {
   await refresh();
   busy = false;
   render();
+}
+
+$("#orders").addEventListener("click", event => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const { id, from } = button.dataset;
+  act(`/board/orders/${id}/${from}`, "advance", `Order #${id} · ${from === "received" ? "Preparing" : "Delivered"}`);
+});
+$("#bookings").addEventListener("submit", event => {
+  event.preventDefault();
+  const { id } = event.target.dataset;
+  const body = Object.fromEntries(new FormData(event.target));
+  act(`/board/bookings/${id}/check-in`, "check-in", `Booking #${id} · Checked in to room ${body.room_number}`, body);
 });
 $("input").addEventListener("input", () => render());
 document.querySelectorAll("select").forEach(select => select.addEventListener("change", () => render()));

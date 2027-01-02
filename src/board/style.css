@@ -38,7 +38,7 @@ small { font-size:13px; font-variant-numeric:tabular-nums }
 .status { font-size:12px; text-transform:capitalize; font-weight:600; padding:5px 10px; border-radius:20px; background:#edf0f1; color:#56646d }
 .received { background:#e4eefb; color:#21578b }
 .preparing,.held { background:#fff0d5; color:#865107 }
-.confirmed,.delivered { background:#def4e9; color:#146249 }
+.confirmed,.delivered,.checked_in { background:#def4e9; color:#146249 }
 .canceled { color:#92433f; background:#f7e9e6 }
 .meta { font-size:14px; margin:4px 0 14px; gap:6px }
 .meta svg,.stay svg,.warning svg,button svg { width:16px; height:16px }
@@ -51,6 +51,10 @@ small { font-size:13px; font-variant-numeric:tabular-nums }
 footer { border-top:1px solid #e7e8e4; padding-top:14px; margin-top:16px; font-size:14px; flex-wrap:wrap }
 .price { font-weight:600; font-size:18px; font-variant-numeric:tabular-nums }
 #orders .price { margin:0 }
+form { display:flex; align-items:flex-end; gap:12px; flex-wrap:wrap; margin-top:14px }
+form label { flex:1 1 120px; font-size:13px; color:var(--muted) }
+form input { border:1px solid #d4d8d7; border-radius:7px; padding:9px 11px; margin-top:3px }
+form input:focus-visible { outline:3px solid #b98d48 }
 button { border:1px solid var(--navy); border-radius:7px; background:var(--navy); color:white; font-weight:600; padding:9px 15px; cursor:pointer }
 button.secondary { background:white; color:var(--navy) }
 button:hover { background:#26506a; color:white }

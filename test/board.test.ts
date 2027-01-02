@@ -43,3 +43,31 @@ test("kitchen rejects stale, canceled and invalid transitions", async t => {
   assert.equal((await advance(1044, "received")).status, 409);
   assert.equal((await store.snapshot()).orders.find(o => o.id === 1048)?.status, "delivered");
 });
+
+test("the front desk checks a guest in once, into a free room, during the stay", async t => {
+  const { url, store } = await setup(t);
+  const checkIn = (id: number, body: object, action = "check-in") => fetch(`${url}/bookings/${id}/check-in`, {
+    method: "POST", headers: { "X-Board-Action": action }, body: JSON.stringify(body),
+  });
+  const guest = { room_number: "1401", last_name: "Walsh" };
+
+  assert.equal((await checkIn(2086, guest, "advance")).status, 403);
+  assert.equal((await checkIn(2086, { ...guest, room_number: "14th" })).status, 400);
+  assert.equal((await checkIn(2086, { ...guest, last_name: " " })).status, 400);
+  assert.equal((await checkIn(2086, { ...guest, last_name: "x".repeat(2000) })).status, 400);
+
+  const refused = async (id: number, body: object, reason: RegExp) => {
+    const response = await checkIn(id, body);
+    assert.equal(response.status, 409);
+    assert.match((await response.json() as { error: string }).error, reason);
+  };
+  await refused(2086, { ...guest, room_number: "1208" }, /already has a guest/);
+  await refused(2085, guest, /not within this stay/);
+  await refused(9999, guest, /no longer exists/);
+
+  assert.equal((await checkIn(2086, guest)).status, 204);
+  const booking = (await store.snapshot()).bookings.find(b => b.id === 2086);
+  assert.equal(booking?.status, "checked_in");
+  assert.equal(booking?.room_number, "1401");
+  await refused(2086, { ...guest, room_number: "1402" }, /already checked in/);
+});
