@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { allergiesSchema, orderItemSchema, type PricedOrderItem, validateAndPriceItems } from "./order-helpers.ts";
+import { formatHotelTime } from "./room-helpers.ts";
 import { defineTool, requireGuest, ToolRefusal } from "./tool.ts";
 
 /**
@@ -98,7 +99,7 @@ export const updateOrder = defineTool({
       total_usd: totalUsd,
       allergies: finalAllergies,
       other_allergies: finalOtherAllergies ?? undefined,
-      ...(deliver_in_minutes !== undefined ? { deliver_in_minutes } : { deliver_at: existing.deliver_at }),
+      ...(deliver_in_minutes !== undefined ? { deliver_in_minutes } : { deliver_at: formatHotelTime(existing.deliver_at) }),
       allergy_warnings: warnings,
     };
 

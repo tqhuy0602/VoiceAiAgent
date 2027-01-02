@@ -237,6 +237,16 @@ test("update_order changes nothing if saving fails", async (t) => {
   assert.equal(items[0]!.quantity, 2);
 });
 
+test("delivery times are given in the hotel's time, not UTC", async () => {
+  const { checkIn, order, use } = startCall();
+  await checkIn();
+  const { order_number } = (await order()).result;
+  const expected = /^Sunday, January 10\b.*10:30\sAM$/; // 15:30 UTC
+  assert.match((await use("get_orders", {})).result.orders[0].deliver_at, expected);
+  const change = { order_number, allergies: ["soy"], confirmed: false };
+  assert.match((await use("update_order", change)).result.deliver_at, expected);
+});
+
 test("check_rooms works without check_guest, validates dates, and computes per-night peak occupancy", async () => {
   const { use, tables } = startCall();
 

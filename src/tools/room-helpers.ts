@@ -16,6 +16,18 @@ export function todayInHotelTimeZone(now: Date): string {
   }).format(now);
 }
 
+/** Writes a saved time as the hotel's clock shows it, so the agent never has to convert from UTC. */
+export function formatHotelTime(value: string): string {
+  return new Date(value).toLocaleString("en-US", {
+    timeZone: HOTEL_TIME_ZONE,
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 /** Strictly parses a YYYY-MM-DD string into UTC midnight ms, rejecting impossible dates like 2027-02-30. */
 function parseIsoDateUtc(value: string, label: string): number {
   const match = ISO_DATE_RE.exec(value.trim());

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { formatHotelTime } from "./room-helpers.ts";
 import { defineTool, requireGuest, ToolRefusal } from "./tool.ts";
 
 export const getOrders = defineTool({
@@ -64,7 +65,7 @@ export const getOrders = defineTool({
           total_usd: items.reduce((sum, item) => sum + item.unit_price_usd * item.quantity, 0),
           allergies: (order.allergies as string[] | null) ?? [],
           other_allergies: (order.other_allergies as string | null) ?? undefined,
-          deliver_at: order.deliver_at,
+          deliver_at: formatHotelTime(order.deliver_at),
         };
       }),
     };
