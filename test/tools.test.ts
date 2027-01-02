@@ -93,6 +93,13 @@ test("a changed order needs a new yes", async () => {
   assert.equal(tables.orders!.length, 0);
 });
 
+test("the allergies are read back before an order is saved", async () => {
+  const { checkIn, use } = startCall();
+  await checkIn();
+  const { result } = await use("create_order", { ...SOUP, allergies: ["soy"], other_allergies: "kiwi", confirmed: false });
+  assert.deepEqual([result.allergies, result.other_allergies], [["soy"], "kiwi"]);
+});
+
 test("one yes saves one order", async () => {
   const { checkIn, order, use, tables } = startCall();
   await checkIn();
@@ -141,7 +148,7 @@ test("guests cannot cancel another room's order", async () => {
   assert.equal(tables.orders![0]!.status, "received");
 });
 
-test("get_orders lists a room's orders with totals and hides canceled orders by default", async () => {
+test("get_orders lists a room's orders with totals and hides past orders by default", async () => {
   const { checkIn, order, use, tables } = startCall();
   await checkIn();
   const first = (await order()).result.order_number;
@@ -160,8 +167,11 @@ test("get_orders lists a room's orders with totals and hides canceled orders by 
   const byId = (await use("get_orders", { order_number: first })).result;
   assert.equal(byId.orders[0].status, "canceled");
 
-  const all = (await use("get_orders", { include_canceled: true })).result;
+  const all = (await use("get_orders", { include_past: true })).result;
   assert.equal(all.orders.length, 2);
+
+  tables.orders![1]!.status = "delivered";
+  assert.equal((await use("get_orders", {})).result.orders.length, 0);
 
   // Another room cannot inspect room 1208's orders.
   await use("check_guest", { room_number: "1510", last_name: "Nguyen" });
@@ -327,6 +337,7 @@ test("bookings are found by phone number and full name, however the caller says 
   assert.match(wrongPhone.error, /No booking matches/);
   assert.deepEqual(wrongPhone, wrongName);
   assert.match((await use("get_bookings", { phone_number: "010-2027", guest_name: "Alex Carter" })).error, /not complete/);
+  assert.match((await use("get_bookings", { phone_number: "+1 555 010 20", guest_name: "Alex Carter" })).error, /not complete/);
 });
 
 test("names match without accents and in either order", () => {

@@ -95,7 +95,7 @@ The LLM does not touch the database. It asks for a tool, and `callTool` in `src/
 | `get_menu` | Lists the dishes available now, with prices and allergens |
 | `check_guest` | Checks the room number and last name (required for room service orders) |
 | `create_order` | Returns a summary to read back, then saves the order after the caller says yes |
-| `get_orders` | Lists or inspects this room's food orders, statuses, totals and whether they can still be changed |
+| `get_orders` | Lists this room's open food orders, or earlier ones on request, with statuses, totals and whether they can still be changed |
 | `update_order` | Reads back changes and updates a `received` order in place (keeps the same order number) |
 | `cancel_order` | Cancels an order that the kitchen has not started |
 | `check_rooms` | Checks room availability, nightly rates and total price for a stay (works for any caller) |

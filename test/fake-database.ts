@@ -5,6 +5,8 @@ type Row = Record<string, any>;
 function matchesFilter(rowValue: unknown, expr: string): boolean {
   const actual = rowValue === null || rowValue === undefined ? "" : String(rowValue);
   if (expr.startsWith("eq.")) return actual === expr.slice(3);
+  if (expr === "is.null") return actual === "";
+  if (expr.startsWith("not.")) return !matchesFilter(rowValue, expr.slice(4));
   if (expr.startsWith("neq.")) return actual !== expr.slice(4);
   if (expr.startsWith("lt.")) return actual < expr.slice(3);
   if (expr.startsWith("lte.")) return actual <= expr.slice(4);

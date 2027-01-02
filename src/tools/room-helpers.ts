@@ -106,8 +106,8 @@ export function countPeakOccupancy(bookings: readonly BookingDateSpan[], checkIn
  */
 export function normalizePhoneNumber(raw: string): string {
   const cleaned = raw.trim().replace(/[\s().-]+/g, "").replace(/^00/, "+");
-  if (/^\+[1-9]\d{7,14}$/.test(cleaned)) return cleaned;
-  if (/^1?[2-9]\d{9}$/.test(cleaned)) return `+1${cleaned.slice(-10)}`;
+  if (/^\+[2-9]\d{7,14}$/.test(cleaned)) return cleaned;
+  if (/^(\+?1)?[2-9]\d{9}$/.test(cleaned)) return `+1${cleaned.slice(-10)}`;
   throw new ToolRefusal("This phone number is not complete. Ask for it again, with the country code if it is not a US number.");
 }
 

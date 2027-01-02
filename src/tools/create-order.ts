@@ -30,6 +30,8 @@ export const createOrder = defineTool({
       items: items.map(({ name, quantity, note }) => ({ name, quantity, note })),
       total_usd,
       deliver_in_minutes: order.deliver_in_minutes,
+      allergies: order.allergies,
+      other_allergies: order.other_allergies,
       allergy_warnings: warnings,
     };
 
@@ -39,7 +41,7 @@ export const createOrder = defineTool({
     const pending = call.pendingOrder;
     if (!confirmed || pending?.details !== details) {
       call.pendingOrder = { details, turn: call.turn };
-      return { saved: false, ...summary, next: "Read this back, including any warning, and ask for a yes." };
+      return { saved: false, ...summary, next: "Read this back, including every allergy and warning, and ask for a yes." };
     }
     if (pending.turn === call.turn) {
       throw new ToolRefusal("The caller has not answered yet. Read the order back and wait for a yes.");

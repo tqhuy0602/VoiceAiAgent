@@ -5,13 +5,13 @@ import { defineTool, requireGuest, ToolRefusal } from "./tool.ts";
 export const getOrders = defineTool({
   name: "get_orders",
   description:
-    "Check this room's food orders, including their status, dishes, total, delivery time, and whether they can still be changed or canceled.",
+    "Check this room's food orders, including their status, dishes, total, delivery time, and whether they can still be changed or canceled. Lists only open orders, unless include_past is true.",
   schema: z.object({
-    order_number: z.number().int().optional().describe("Leave out to list this room's active orders"),
-    include_canceled: z.boolean().default(false).describe("Include canceled orders when listing"),
+    order_number: z.number().int().optional().describe("Leave out to list this room's open orders"),
+    include_past: z.boolean().default(false).describe("Also list delivered and canceled orders, when the caller asks about an earlier one"),
   }),
 
-  async run({ order_number, include_canceled }, call) {
+  async run({ order_number, include_past }, call) {
     const guest = requireGuest(call);
 
     let query = call.db
@@ -21,8 +21,8 @@ export const getOrders = defineTool({
 
     if (order_number !== undefined) {
       query = query.eq("id", order_number);
-    } else if (!include_canceled) {
-      query = query.neq("status", "canceled");
+    } else if (!include_past) {
+      query = query.not("status", "in", "(delivered,canceled)");
     }
 
     const { data: orders } = await query.throwOnError();

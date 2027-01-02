@@ -113,7 +113,7 @@ export const updateOrder = defineTool({
     const pending = call.pendingOrderUpdate;
     if (!confirmed || pending?.details !== details) {
       call.pendingOrderUpdate = { details, turn: call.turn };
-      return { updated: false, ...summary, next: "Read these changes back, including any warning, and ask for a yes." };
+      return { updated: false, ...summary, next: "Read these changes back, including every allergy and warning, and ask for a yes." };
     }
     if (pending.turn === call.turn) {
       throw new ToolRefusal("The caller has not answered yet. Read the changes back and wait for a yes.");
