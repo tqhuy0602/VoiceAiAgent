@@ -6,6 +6,21 @@ export interface PendingConfirmation {
   turn: number;
 }
 
+export interface TransferRequest {
+  reason: string;
+  summary: string;
+  guestName?: string;
+  roomNumber?: string;
+}
+
+export interface SmsDelivery {
+  sent: boolean;
+  configured: boolean;
+  error?: string;
+}
+
+export type SmsSender = (to: string, body: string) => Promise<SmsDelivery>;
+
 /** What the tools remember during one phone call. */
 export interface Call {
   db: Database;
@@ -13,6 +28,12 @@ export interface Call {
   turn: number;
   /** Set by check_guest. */
   guest?: { id: number; room: string; lastName: string };
+  /** Caller ID phone number when known from telephony. */
+  callerPhone?: string;
+  /** Pending warm transfer requested by transfer_call. */
+  transferRequest?: TransferRequest;
+  /** Optional SMS delivery override (e.g. for tests or custom providers). */
+  sendSms?: SmsSender;
   /** The order last read back to the caller, waiting for a yes. */
   pendingOrder?: PendingConfirmation;
   /** The order change last read back to the caller, waiting for a yes. */

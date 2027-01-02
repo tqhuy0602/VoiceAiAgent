@@ -402,6 +402,7 @@ test("every tool is described to the LLM", () => {
       "create_booking",
       "get_bookings",
       "cancel_booking",
+      "transfer_call",
     ],
   );
   for (const tool of toolDescriptions) assert.equal(tool.input_schema.type, "object");

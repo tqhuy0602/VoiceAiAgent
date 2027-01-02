@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { type BookingDateSpan, countPeakOccupancy, ENDED, normalizePhoneNumber, parseAndValidateStay } from "./room-helpers.ts";
+import { deliverSms, formatBookingSms } from "./sms.ts";
 import { defineTool, ToolRefusal } from "./tool.ts";
 
 /**
@@ -108,10 +109,24 @@ export const createBooking = defineTool({
       .throwOnError();
     if (bookingNumber === null) throw new ToolRefusal(`${room.name} has just sold out for those dates.`);
 
+    const sms = await deliverSms(
+      call,
+      phoneNumber,
+      formatBookingSms({
+        bookingNumber: Number(bookingNumber),
+        roomTypeName: summary.room_type_name,
+        checkIn,
+        checkOut,
+        nights,
+        totalUsd,
+      }),
+    );
+
     return {
       saved: true,
       booking_number: bookingNumber,
       status: "held",
+      sms_sent: sms.sent,
       ...summary,
     };
   },

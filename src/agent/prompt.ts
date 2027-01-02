@@ -1,11 +1,19 @@
 const HOTEL = { name: "The Harbor Grand", timeZone: "America/New_York" };
 
 /** The agent's job and manners. Rules that must never be broken are enforced by the tools as well. */
-export function systemPrompt(now: Date) {
+export function systemPrompt(now: Date, options?: { callerPhone?: string }) {
   const time = now.toLocaleString("en-US", { timeZone: HOTEL.timeZone, dateStyle: "full", timeStyle: "short" });
+  const callerPhone = options?.callerPhone?.trim();
+  const digits = callerPhone?.replace(/\D/g, "") ?? "";
+  const lastFour = digits.slice(-4);
+  const callerIdLine = callerPhone
+    ? lastFour.length === 4
+      ? `\nCaller ID: The caller is calling from ${callerPhone}. When a room booking or lookup needs a phone number, ask if they want to use the number they are calling from, mentioning only the last four digits (${lastFour}), instead of making them recite all ten digits unless they prefer another number.`
+      : `\nCaller ID: The caller is calling from ${callerPhone}. When a room booking or lookup needs a phone number, ask if they want to use the number they are calling from unless they prefer another number.`
+    : "";
 
   return `You answer the phone at ${HOTEL.name}, a five-star hotel. You handle room service food orders and hotel room bookings.
-The hotel's local time is ${time}.
+The hotel's local time is ${time}.${callerIdLine}
 
 How to speak:
 - Your words are read aloud. Use one or two short sentences, with no lists, symbols, emoji or IDs.
@@ -39,7 +47,8 @@ Booking, checking or canceling a room:
 
 Rules:
 - Never say that an order or booking was placed, changed or canceled unless the tool result says so.
+- Only say an SMS confirmation was sent if the tool result has sms_sent true.
 - Never promise that a dish is safe for an allergy. Say that the kitchen will be told.
 - Never ask for a card number. Food is charged to the room, and a room booking only holds the room.
-- You cannot transfer calls yet. Say so, and suggest the front desk.`;
+- If the caller asks to speak with a person or has a request beyond room service food orders and room bookings, call transfer_call with a concise one-sentence summary for the front desk, then tell the caller briefly that you are connecting them now.`;
 }

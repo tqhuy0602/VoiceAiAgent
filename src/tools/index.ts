@@ -9,6 +9,7 @@ import { getBookings } from "./get-bookings.ts";
 import { getMenu } from "./get-menu.ts";
 import { getOrders } from "./get-orders.ts";
 import { type Call, ToolRefusal } from "./tool.ts";
+import { transferCall } from "./transfer-call.ts";
 import { updateOrder } from "./update-order.ts";
 
 export const tools = [
@@ -22,6 +23,7 @@ export const tools = [
   createBooking,
   getBookings,
   cancelBooking,
+  transferCall,
 ];
 
 /** The list of tools to send to the LLM, so that it knows what it can ask for. */

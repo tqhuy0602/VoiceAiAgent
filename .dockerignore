@@ -1,0 +1,7 @@
+node_modules
+.env
+.git
+board.png
+test
+supabase
+.DS_Store

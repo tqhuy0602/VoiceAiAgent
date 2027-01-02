@@ -6,9 +6,49 @@ an order, and book a room, all in one call.
 Built for Track 1 (The Voice AI Agent) of the
 [Twilio Voice AI Hackathon](https://twilio.devpost.com/).
 
-> **Status:** in progress. The agent handles food ordering (create, check, change, cancel) and room
-> booking (check availability, hold, check, cancel) by typed chat. The Twilio phone connection is not
-> built yet, and SMS confirmation will come later.
+> **Status:** working end to end. The agent handles food ordering (create, check, change, cancel),
+> room booking (check availability, hold, check, cancel, with optional Twilio SMS confirmation),
+> live Twilio ConversationRelay phone calls (streaming replies, interruption tracking, Caller ID
+> awareness, DTMF `0` and warm front-desk transfer), and a local Live Operations Board.
+
+## Phone server (Twilio ConversationRelay)
+
+Run `npm run voice` to start the Twilio voice server (defaults to `VOICE_PORT` or `PORT`, fallback
+`3000`). It exposes four endpoints:
+
+- `GET /health` — liveness check (`{ "ok": true, "service": "hotel-voice-agent" }`)
+- `POST /voice` — returns ConversationRelay TwiML pointing to `WS /ws/conversation` and `POST /voice/handoff`
+- `POST /voice/handoff` — handles post-session transfer TwiML (`<Dial>` to `FRONT_DESK_PHONE` if set, otherwise notes the request and hangs up)
+- `WS /ws/conversation` — handles live ConversationRelay sessions
+
+To connect a Twilio phone number:
+
+1. Deploy the server (or expose it locally with a tunnel such as ngrok) and set `PUBLIC_URL` to its
+   public `https://` origin.
+2. In the Twilio Console, open your phone number's **Voice Configuration** and set **A call comes in**
+   to Webhook `POST https://<PUBLIC_URL>/voice`.
+3. Set `TWILIO_AUTH_TOKEN` to enforce `X-Twilio-Signature` validation on webhooks, plus
+   `TWILIO_ACCOUNT_SID` and `TWILIO_PHONE_NUMBER` to send booking confirmation SMS.
+
+Voice capabilities:
+
+- **Dynamic STT hints:** loads available `menu_items` and `room_types` names (plus the hotel name)
+  into the ConversationRelay `hints` attribute on each call, falling back cleanly if the database is unreachable.
+- **Interruption tracking:** on `interrupt`, aborts the active response and records
+  `utteranceUntilInterrupt` in conversation history so the agent knows what the caller actually heard.
+- **Dead-air filler:** speaks a short filler phrase if a database tool call takes a moment, while
+  streaming normal LLM tokens as they arrive.
+- **Caller ID awareness:** reads `From` from `setup` so the agent can offer to use the caller's
+  number for bookings and lookups instead of asking them to recite all digits.
+- **DTMF `0` and warm transfer:** pressing `0` or triggering `transfer_call` ends the
+  ConversationRelay session with JSON `handoffData` (reason, summary, guest/room context) and
+  routes the call to `POST /voice/handoff`.
+- **Webhook verification:** validates `X-Twilio-Signature` (HMAC-SHA1) on `POST /voice` and
+  `POST /voice/handoff` whenever `TWILIO_AUTH_TOKEN` is set, returning `403` on invalid signatures.
+
+Keep `npm run board` separate from this server. The Live Operations Board binds to loopback only,
+displays guest contact information, and has no staff login — never expose it through the public
+voice server or webhook tunnel.
 
 ## Live operations board
 
@@ -39,8 +79,8 @@ Use `BOARD_PORT` to override the port.
 | Order food | Room number, name, dishes, quantities, allergies, delivery time | Order sent to the kitchen |
 | Confirm the order | Reads back the order and total, then waits for a yes | Order number and estimated delivery time |
 | Change, cancel or check an order | Finds the order and whether the kitchen has started it | Order updated, or the reason it cannot be |
-| Book a room | Dates, number of guests, room type | Availability and price, room held |
-| Reach a person | The caller asks, or the request is beyond the agent | Call transferred with a short summary |
+| Book a room | Dates, number of guests, room type | Availability and price, room held, optional SMS sent |
+| Reach a person | Caller asks, presses `0`, or the request is beyond the agent | Call transferred to front desk with a short summary |
 
 ## Example call
 
@@ -76,7 +116,8 @@ Use `BOARD_PORT` to override the port.
 
 ### 2. Room booking
 
-Check availability and price, and hold a room. SMS confirmation comes later.
+Check availability and price, hold a room, and send an SMS confirmation through Twilio when
+`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_PHONE_NUMBER` are configured.
 
 ## First version
 
@@ -99,9 +140,10 @@ The LLM does not touch the database. It asks for a tool, and `callTool` in `src/
 | `update_order` | Reads back changes and updates a `received` order in place (keeps the same order number) |
 | `cancel_order` | Cancels an order that the kitchen has not started |
 | `check_rooms` | Checks room availability, nightly rates and total price for a stay (works for any caller) |
-| `create_booking` | Returns a booking summary and holds a room after a yes |
+| `create_booking` | Returns a booking summary, holds a room after a yes, and sends a booking SMS if Twilio is configured |
 | `get_bookings` | Lists or inspects room bookings matching a phone number and the full name on the booking |
 | `cancel_booking` | Reads the booking back, then cancels it after a yes (needs the booking number, phone number and full name) |
+| `transfer_call` | Hands the call over to the front desk with a short reason and summary |
 
 ## Run it
 
@@ -109,6 +151,7 @@ Use Node.js 22.18 or later. Run `supabase/schema.sql` in Supabase SQL Editor to 
 
 ```bash
 npm install
+npm run voice  # starts the Twilio ConversationRelay phone server on VOICE_PORT / PORT (default 3000)
 npm run try    # plays a sample call without an LLM: exercises orders and bookings in Supabase, then cancels both
 npm run chat   # talk to the agent by typing: orders and bookings are saved in Supabase for real
 npm test       # needs no account
@@ -117,7 +160,15 @@ npm test       # needs no account
 The agent uses Gemini 3.5 Flash Lite through the Gemini API, which has a free tier. Set `LLM_MODEL` in `.env` to use
 another Gemini API model.
 
-## Planned architecture
+### Deploy
+
+The included [`Dockerfile`](Dockerfile) packages the voice server on `node:22-alpine` and runs
+`node src/twilio/server.ts` on port `3000` (honoring `PORT` or `VOICE_PORT`). Deploy it to Railway
+(using [`railway.json`](railway.json), which configures the `/health` check), Render, or Fly.io,
+set the environment variables from [`.env.example`](.env.example), and point your Twilio number's
+Voice webhook at `POST https://<PUBLIC_URL>/voice`.
+
+## Architecture
 
 ```mermaid
 flowchart TB
@@ -127,7 +178,7 @@ flowchart TB
     Agent["Agent<br/>keeps the conversation"]
     Food["Food ordering<br/>create, check, change, cancel"]
     Rooms["Room booking<br/>availability, hold"]
-    Contact["Contact<br/>call transfer, SMS later"]
+    Contact["Contact<br/>call transfer, SMS"]
     Agent --> Food
     Agent --> Rooms
     Agent --> Contact
@@ -136,7 +187,7 @@ flowchart TB
   Food <--> DB[("Supabase<br/>menu, guests, orders, rooms, bookings")]
   Rooms <--> DB
   Contact -->|through Twilio| People["Guests and staff"]
-  DB --> Board["Live board"]
+  DB --> Board["Live board (local)"]
 ```
 
 - **Twilio** listens and speaks. It turns speech into text, text into speech, and detects interruptions.
@@ -151,12 +202,13 @@ that contains the WebSocket address. From then on, both sides exchange JSON mess
 
 | `type` | Direction | Meaning |
 |---|---|---|
-| `setup` | Twilio → server | Connected, with the call ID and the caller's number |
+| `setup` | Twilio → server | Connected, with the call ID and the caller's number (`from`) |
 | `prompt` | Twilio → server | What the caller said, as text |
-| `interrupt` | Twilio → server | The caller cut in, with the part of the reply they had heard |
+| `interrupt` | Twilio → server | The caller cut in, with `utteranceUntilInterrupt` (the part of the reply they heard) |
+| `dtmf` | Twilio → server | Keypad digit pressed (`0` transfers immediately to the front desk) |
 | `error` | Twilio → server | Something went wrong in the session |
 | `text` | Server → Twilio | Words to speak to the caller |
-| `end` | Server → Twilio | End the session, to hang up or hand over to staff |
+| `end` | Server → Twilio | End the session, optionally with `handoffData` to hand over to staff |
 
 The caller finishes speaking:
 
@@ -191,8 +243,13 @@ flowchart TB
 | Folder | Purpose |
 |---|---|
 | `src/agent/` | Conversation and decisions |
-| `src/tools/` | Actions such as ordering and booking |
-| `src/twilio/` | Phone connection |
+| `src/tools/` | Actions such as ordering, booking, SMS, and call transfer |
+| `src/twilio/` | Twilio ConversationRelay phone server |
+| `src/board/` | Live operations board (local only) |
 | `src/chat.ts` | Typed chat with the agent |
 | `src/try-tools.ts` | A sample call that runs the tools without an LLM |
 | `test/` | Tests |
+
+## License
+
+MIT. See [LICENSE](LICENSE).
