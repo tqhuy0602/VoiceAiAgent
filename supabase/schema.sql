@@ -1,6 +1,40 @@
--- Room booking tables and sample data for Hotel Voice Agent.
--- Run this once in the Supabase SQL Editor (safe to re-run).
--- The guests, orders and order_items tables must already exist. Older room_types and bookings tables are upgraded and keep their rows.
+-- All tables, sample data and database functions for Hotel Voice Agent.
+-- Run the whole file in the Supabase SQL Editor (safe to re-run). Existing tables are upgraded and keep their rows.
+
+create table if not exists guests (
+  id bigint generated always as identity primary key,
+  room_number text not null,
+  last_name text not null
+);
+
+create table if not exists menu_items (
+  id text primary key,
+  name text not null,
+  description text not null,
+  category text not null check (category in ('main', 'light', 'dessert', 'drink')),
+  price_usd numeric(10, 2) not null check (price_usd > 0),
+  allergens text[] not null default '{}',
+  is_available boolean not null default true
+);
+
+create table if not exists orders (
+  id bigint generated always as identity (start with 1001) primary key,
+  guest_id bigint not null references guests(id),
+  status text not null default 'received' check (status in ('received', 'preparing', 'delivered', 'canceled')),
+  allergies text[] not null,
+  other_allergies text,
+  deliver_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists order_items (
+  id bigint generated always as identity primary key,
+  order_id bigint not null references orders(id) on delete cascade,
+  menu_item_id text not null references menu_items(id),
+  quantity integer not null check (quantity > 0),
+  unit_price_usd numeric(10, 2) not null,
+  note text
+);
 
 create table if not exists room_types (
   id text primary key,
@@ -81,10 +115,33 @@ create index if not exists idx_bookings_phone
   on bookings (phone_number);
 
 -- Only our server may read these tables. It uses the secret key, which row level security does not limit.
+alter table guests enable row level security;
+alter table menu_items enable row level security;
+alter table orders enable row level security;
+alter table order_items enable row level security;
 alter table room_types enable row level security;
 alter table bookings enable row level security;
 
--- Sample data, only for a hotel that has no room types yet.
+-- Sample data, each only for a table that is still empty.
+insert into guests (room_number, last_name)
+select * from (values ('1208', 'Carter'), ('1510', 'Nguyen')) as sample
+where not exists (select from guests);
+
+insert into menu_items (id, name, description, category, price_usd, allergens, is_available)
+select id, name, description, category, price_usd, allergens::text[], is_available from (values
+  ('chocolate_cake', 'Warm chocolate cake', 'Almond crumble, vanilla ice cream', 'dessert', 14, '{gluten,dairy,eggs,"tree nuts"}', true),
+  ('fruit_plate', 'Tropical fruit plate', 'Seasonal sliced fruit', 'dessert', 13, '{}', true),
+  ('club_sandwich', 'Club sandwich', 'Chicken, bacon, egg, fries', 'light', 22, '{gluten,eggs}', true),
+  ('garden_salad', 'Garden salad', 'Mixed leaves, avocado, citrus dressing', 'light', 16, '{}', true),
+  ('beef_noodle_soup', 'Beef noodle soup', 'Rice noodles, sliced beef, fresh herbs', 'main', 18, '{fish}', true),
+  ('chicken_rice', 'Chicken rice', 'Poached chicken, ginger rice, chili sauce', 'main', 19, '{soy,sesame}', true),
+  ('grilled_salmon', 'Grilled salmon', 'Asparagus, lemon butter', 'main', 34, '{fish,dairy}', true),
+  ('lobster_pasta', 'Lobster pasta', 'Fresh tagliatelle, bisque sauce', 'main', 42, '{shellfish,gluten,dairy,eggs}', false),
+  ('pad_thai', 'Pad thai with prawns', 'Rice noodles, prawns, crushed peanuts', 'main', 24, '{peanuts,shellfish,fish,eggs,soy}', true),
+  ('wagyu_burger', 'Wagyu burger', 'Aged cheddar, brioche bun, fries', 'main', 29, '{gluten,dairy,eggs,sesame}', true)
+) as sample (id, name, description, category, price_usd, allergens, is_available)
+where not exists (select from menu_items);
+
 insert into room_types (id, name, description, max_guests, price_per_night_usd, total_rooms, is_available)
 select * from (values
   ('deluxe_city', 'Deluxe City Room', 'King bed with skyline views and marble bath', 2, 220, 5, true),

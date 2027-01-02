@@ -16,9 +16,8 @@ Run `npm run board:demo` and open [the demo](http://127.0.0.1:3211/board) for sa
 bookings. Changes stay in memory until the server restarts. No credentials are needed.
 
 Run `npm run board` and open [the live board](http://127.0.0.1:3210/board) to use the same Supabase
-database as the agent. Set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in `.env`. The food ordering
-tables and their foreign keys must already exist. Apply `supabase/schema.sql` for bookings
-and check-in. It also upgrades older booking tables.
+database as the agent. Set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in `.env`. Apply
+`supabase/schema.sql` first: it creates every table, and upgrades older ones.
 Use `BOARD_PORT` to override the port.
 
 - The browser polls two seconds after each response and highlights changed cards. Each column
@@ -74,7 +73,7 @@ Use `BOARD_PORT` to override the port.
 - **Edge cases:** sold-out dishes, dishes that contain a caller's allergen, delivery times that are
   too soon, and callers who change their mind halfway.
 
-### 2. Room booking (later)
+### 2. Room booking
 
 Check availability and price, and hold a room. SMS confirmation comes later.
 
@@ -105,7 +104,7 @@ The LLM does not touch the database. It asks for a tool, and `callTool` in `src/
 
 ## Run it
 
-Use Node.js 22.18 or later. Run `supabase/schema.sql` in Supabase SQL Editor to create the room booking tables (`room_types`, `bookings`), sample room types and the database functions that the tools and the board call. Run it again whenever it changes. Copy `.env.example` to `.env` and fill it in, then:
+Use Node.js 22.18 or later. Run `supabase/schema.sql` in Supabase SQL Editor to create the tables, a sample menu, guests and room types, and the database functions that the tools and the board call. Run it again whenever it changes. Copy `.env.example` to `.env` and fill it in, then:
 
 ```bash
 npm install
