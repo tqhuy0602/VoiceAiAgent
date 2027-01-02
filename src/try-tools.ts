@@ -54,12 +54,14 @@ await use("cancel_order", { order_number });
 
 const checkIn = daysFromNow(7);
 const checkOut = daysFromNow(9);
-callerSays(`Do you have a sea view room for 2 guests from ${checkIn} to ${checkOut}?`);
-await use("check_rooms", { check_in: checkIn, check_out: checkOut, num_guests: 2 });
+callerSays(`Do you have a room for 2 guests from ${checkIn} to ${checkOut}?`);
+const { rooms } = await use("check_rooms", { check_in: checkIn, check_out: checkOut, num_guests: 2 });
+const room = rooms[0];
+if (!room) throw new Error("No room is available for the sample call.");
 
-callerSays("Please hold the Premier Sea View Room under Alex Carter, +1 555-010-2027.");
+callerSays(`Please hold the ${room.name} under Alex Carter, +1 555-010-2027.`);
 const booking = {
-  room_type_id: "premier_sea_view",
+  room_type_id: room.id,
   check_in: checkIn,
   check_out: checkOut,
   num_guests: 2,

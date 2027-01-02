@@ -1,5 +1,6 @@
 -- Room booking tables and sample data for Hotel Voice Agent.
 -- Run this once in the Supabase SQL Editor (safe to re-run).
+-- The guests table must already exist. Older room_types and bookings tables are upgraded and keep their rows.
 
 create table if not exists room_types (
   id text primary key,
@@ -23,10 +24,52 @@ create table if not exists bookings (
   nights integer not null check (nights > 0),
   total_usd numeric(10, 2) not null check (total_usd > 0),
   special_requests text,
-  status text not null default 'held' check (status in ('held', 'confirmed', 'canceled')),
+  status text not null default 'held',
   created_at timestamptz not null default now(),
   check (check_out > check_in)
 );
+
+-- Upgrade tables made by an earlier version, which used other column names.
+alter table room_types add column if not exists is_available boolean not null default true;
+
+do $$
+declare
+  old_check text;
+begin
+  if exists (select from information_schema.columns
+             where table_schema = 'public' and table_name = 'bookings' and column_name = 'phone') then
+    alter table bookings rename column phone to phone_number;
+  end if;
+  if exists (select from information_schema.columns
+             where table_schema = 'public' and table_name = 'bookings' and column_name = 'guest_count') then
+    alter table bookings rename column guest_count to num_guests;
+  end if;
+
+  alter table bookings
+    add column if not exists guest_id bigint references guests(id),
+    add column if not exists nights integer,
+    add column if not exists total_usd numeric(10, 2),
+    add column if not exists special_requests text;
+
+  if exists (select from information_schema.columns
+             where table_schema = 'public' and table_name = 'bookings' and column_name = 'price_per_night_usd') then
+    update bookings set nights = check_out - check_in where nights is null;
+    update bookings set total_usd = nights * price_per_night_usd where total_usd is null;
+    -- The price is now saved as total_usd, so new bookings leave this old column empty.
+    alter table bookings alter column price_per_night_usd drop not null;
+  end if;
+  alter table bookings alter column nights set not null, alter column total_usd set not null;
+
+  -- Replace the list of allowed statuses, whatever its constraint was called.
+  for old_check in
+    select conname from pg_constraint
+    where conrelid = 'public.bookings'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%status%'
+  loop
+    execute format('alter table bookings drop constraint %I', old_check);
+  end loop;
+  alter table bookings add constraint bookings_status_check
+    check (status in ('held', 'confirmed', 'canceled'));
+end $$;
 
 create index if not exists idx_bookings_room_dates
   on bookings (room_type_id, check_in, check_out)
@@ -35,9 +78,11 @@ create index if not exists idx_bookings_room_dates
 create index if not exists idx_bookings_phone
   on bookings (phone_number);
 
+-- Sample data, only for a hotel that has no room types yet.
 insert into room_types (id, name, description, max_guests, price_per_night_usd, total_rooms, is_available)
-values
+select * from (values
   ('deluxe_city', 'Deluxe City Room', 'King bed with skyline views and marble bath', 2, 220, 5, true),
   ('premier_sea_view', 'Premier Sea View Room', 'Private balcony overlooking the harbor', 3, 340, 3, true),
   ('harbor_suite', 'Harbor Grand Suite', 'Separate living room, panoramic harbor view, butler service', 4, 580, 2, true)
-on conflict (id) do nothing;
+) as sample
+where not exists (select from room_types);

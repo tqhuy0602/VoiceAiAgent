@@ -18,6 +18,7 @@ bookings. Changes stay in memory until the server restarts. No credentials are n
 Run `npm run board` and open [the live board](http://127.0.0.1:3210/board) to use the same Supabase
 database as the agent. Set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` in `.env`. The food ordering
 tables and their foreign keys must already exist. Apply `supabase/schema.sql` for bookings.
+It also upgrades older booking tables.
 Use `BOARD_PORT` to override the port.
 
 - The browser polls two seconds after each response and highlights changed cards. Each column
