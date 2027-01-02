@@ -1,7 +1,7 @@
 import type { Content, Part } from "@google/genai";
 import type { Database } from "../tools/database.ts";
 import { callTool, type ToolResult } from "../tools/index.ts";
-import type { Call, SmsSender } from "../tools/tool.ts";
+import type { Call } from "../tools/tool.ts";
 import type { AskLlm } from "./llm.ts";
 import { systemPrompt } from "./prompt.ts";
 
@@ -18,7 +18,7 @@ export class Agent {
   readonly #prompt: string;
   readonly #conversation: Content[] = [];
 
-  constructor(options: { db: Database; askLlm: AskLlm; onTool?: OnTool; now?: () => Date; sendSms?: SmsSender }) {
+  constructor(options: { db: Database; askLlm: AskLlm; onTool?: OnTool; now?: () => Date }) {
     this.#askLlm = options.askLlm;
     this.#onTool = options.onTool;
     this.#prompt = systemPrompt(options.now?.() ?? new Date());
@@ -26,7 +26,6 @@ export class Agent {
       db: options.db,
       turn: 0,
       ...(options.now && { now: options.now }),
-      ...(options.sendSms && { sendSms: options.sendSms }),
     };
   }
 

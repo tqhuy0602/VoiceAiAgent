@@ -6,15 +6,6 @@ export interface PendingConfirmation {
   turn: number;
 }
 
-export interface SmsDelivery {
-  sent: boolean;
-  mocked: boolean;
-  provider: string;
-  preview: string;
-}
-
-export type SmsSender = (to: string, body: string) => Promise<SmsDelivery>;
-
 /** What the tools remember during one phone call. */
 export interface Call {
   db: Database;
@@ -30,8 +21,6 @@ export interface Call {
   pendingBooking?: PendingConfirmation;
   /** The booking the caller was last asked about canceling, waiting for a yes. */
   pendingCancellation?: PendingConfirmation;
-  /** Not used yet. SMS will be added later. */
-  sendSms?: SmsSender;
   /** Optional clock override for deterministic date checks in tests. */
   now?: () => Date;
 }
