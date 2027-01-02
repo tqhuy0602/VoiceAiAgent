@@ -1,0 +1,50 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Operations board · The Harbor Grand</title>
+  <link rel="stylesheet" href="/board/style.css">
+  <script type="module" src="/board/app.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap mast">
+    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+      <path d="M18 17h12l3 19H15zM17 13h14l-7-6zM20 13v4m8-4v4M24 7V3m-2 33v-6h4v6M17 24h14M4 15l10-2M4 20l10-4m30-1-10-2m10 7-10-4M3 37q5-3 10 0t10 0t10 0t11 0M3 42q5-3 10 0t10 0t10 0t11 0"/>
+    </svg>
+    <div class="brand">The Harbor Grand</div>
+    <div class="connection"><span id="mode" hidden>Demo</span><span id="state" role="status">Connecting</span></div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="toolbar">
+    <div><h1>Operations board</h1><div id="date"></div></div>
+    <label class="search">
+      <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <input type="search" aria-label="Search orders and bookings" placeholder="Search room, guest, dish or ID">
+    </label>
+  </div>
+  <div id="error" role="alert" hidden></div>
+  <div class="columns">
+    <section id="orders">
+      <div class="heading">
+        <svg viewBox="0 0 24 24"><path d="M2 17h20M4 17a8 8 0 0 1 16 0M12 9V6m-2 0h4M3 20h18"/></svg>
+        <h2>Kitchen orders</h2><span class="count"></span>
+        <select aria-label="Filter orders"><option value="">All statuses</option><option>Received</option><option>Preparing</option><option>Delivered</option><option>Canceled</option></select>
+      </div>
+      <div class="list">Loading orders…</div>
+    </section>
+    <section id="bookings">
+      <div class="heading">
+        <svg viewBox="0 0 24 24"><path d="M3 19v-6q0-2 2-2h14q2 0 2 2v6M3 16h18M5 11V7q0-2 2-2h10q2 0 2 2v4M8 11V9h3v2m2 0V9h3v2"/></svg>
+        <h2>Room bookings</h2><span class="count"></span>
+        <select aria-label="Filter bookings"><option value="">All statuses</option><option>Held</option><option>Confirmed</option><option value="checked_in">Checked in</option><option value="checked_out">Checked out</option><option>Canceled</option></select>
+      </div>
+      <div class="list">Loading bookings…</div>
+    </section>
+  </div>
+</main>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>
