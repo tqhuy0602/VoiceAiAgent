@@ -104,8 +104,33 @@ begin
     execute format('alter table bookings drop constraint %I', old_check);
   end loop;
   alter table bookings add constraint bookings_status_check
-    check (status in ('held', 'confirmed', 'checked_in', 'canceled'));
+    check (status in ('held', 'confirmed', 'checked_in', 'checked_out', 'canceled'));
 end $$;
+
+-- Guests who leave are kept for their orders, so a room number may appear again once its last guest has left.
+alter table guests add column if not exists checked_out_at timestamptz;
+
+do $$
+declare
+  old_index record;
+begin
+  for old_index in
+    select i.indexrelid::regclass as name, c.conname
+    from pg_index i
+    join pg_attribute a on a.attrelid = i.indrelid and a.attnum = i.indkey[0]
+    left join pg_constraint c on c.conindid = i.indexrelid and c.contype = 'u'
+    where i.indrelid = 'public.guests'::regclass and i.indisunique and i.indpred is null
+      and i.indnkeyatts = 1 and a.attname = 'room_number'
+  loop
+    if old_index.conname is not null then
+      execute format('alter table guests drop constraint %I', old_index.conname);
+    else
+      execute format('drop index %s', old_index.name);
+    end if;
+  end loop;
+end $$;
+
+create unique index if not exists idx_guests_current_room on guests (room_number) where checked_out_at is null;
 
 create index if not exists idx_bookings_room_dates
   on bookings (room_type_id, check_in, check_out)
@@ -171,7 +196,7 @@ begin
   select max(taken) into busiest_night from (
     select count(b.id) as taken
     from generate_series(0, p_check_out - p_check_in - 1) as n
-    left join bookings b on b.room_type_id = p_room_type_id and b.status <> 'canceled'
+    left join bookings b on b.room_type_id = p_room_type_id and b.status not in ('canceled', 'checked_out')
       and b.check_in <= p_check_in + n and b.check_out > p_check_in + n
     group by n
   ) as nights;
@@ -227,7 +252,7 @@ begin
 
   -- Two desks cannot give out the same room at the same time.
   perform pg_advisory_xact_lock(hashtext('check_in_room:' || p_room_number));
-  if exists (select from guests where room_number = p_room_number) then return 'room_occupied'; end if;
+  if exists (select from guests where room_number = p_room_number and checked_out_at is null) then return 'room_occupied'; end if;
 
   insert into guests (room_number, last_name) values (p_room_number, p_last_name) returning id into new_guest_id;
   update bookings set status = 'checked_in', room_number = p_room_number, guest_id = new_guest_id
@@ -235,10 +260,29 @@ begin
   return 'ok';
 end $$;
 
+-- Ends a stay: the guest can no longer order food by phone, and the room is free for the next guest.
+-- Returns false if the booking is not checked in.
+create or replace function check_out_booking(p_booking_id bigint)
+returns boolean
+language plpgsql
+set search_path = public
+as $$
+declare
+  leaving_guest_id bigint;
+begin
+  update bookings set status = 'checked_out' where id = p_booking_id and status = 'checked_in'
+  returning guest_id into leaving_guest_id;
+  if not found then return false; end if;
+  update guests set checked_out_at = now() where id = leaving_guest_id;
+  return true;
+end $$;
+
 -- Only our server may call these functions, not the public API keys.
 revoke execute on function hold_room(text, bigint, text, text, date, date, integer, numeric, text) from public, anon, authenticated;
 revoke execute on function change_order(bigint, bigint, text[], text, timestamptz, jsonb) from public, anon, authenticated;
 revoke execute on function check_in_booking(bigint, text, text, date) from public, anon, authenticated;
+revoke execute on function check_out_booking(bigint) from public, anon, authenticated;
 grant execute on function hold_room(text, bigint, text, text, date, date, integer, numeric, text) to service_role;
 grant execute on function change_order(bigint, bigint, text[], text, timestamptz, jsonb) to service_role;
 grant execute on function check_in_booking(bigint, text, text, date) to service_role;
+grant execute on function check_out_booking(bigint) to service_role;

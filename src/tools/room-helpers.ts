@@ -79,7 +79,7 @@ export interface BookingDateSpan {
  * Using per-night peak occupancy prevents over-counting back-to-back bookings in the same window.
  */
 export function countPeakOccupancy(bookings: readonly BookingDateSpan[], checkIn: string, checkOut: string): number {
-  const active = bookings.filter((b) => b.status !== "canceled" && b.check_in < checkOut && b.check_out > checkIn);
+  const active = bookings.filter((b) => !["canceled", "checked_out"].includes(b.status ?? "") && b.check_in < checkOut && b.check_out > checkIn);
   if (!active.length) return 0;
 
   const startMs = parseIsoDateUtc(checkIn, "Check-in date");
@@ -118,6 +118,9 @@ export function isSameName(a: string, b: string): boolean {
   const first = words(a);
   return first !== undefined && first === words(b);
 }
+
+/** Bookings that no longer take up a room, as a Supabase filter. */
+export const ENDED = "(canceled,checked_out)";
 
 /** One message for a wrong number, phone or name, so callers cannot find out what other guests booked. */
 export const NO_BOOKING =

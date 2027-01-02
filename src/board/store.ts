@@ -32,5 +32,11 @@ export function liveBoard(db: Database) {
       }).abortSignal(AbortSignal.timeout(8000)).throwOnError();
       return data as CheckInResult;
     },
+    /** Ends the stay: the guest can no longer order by phone, and the room is free for the next one. */
+    async checkOut(id: number) {
+      const { data } = await db.rpc("check_out_booking", { p_booking_id: id })
+        .abortSignal(AbortSignal.timeout(8000)).throwOnError();
+      return data as boolean;
+    },
   };
 }

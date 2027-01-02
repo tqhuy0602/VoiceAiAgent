@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type BookingDateSpan, countPeakOccupancy, parseAndValidateStay } from "./room-helpers.ts";
+import { type BookingDateSpan, countPeakOccupancy, ENDED, parseAndValidateStay } from "./room-helpers.ts";
 import { defineTool, ToolRefusal } from "./tool.ts";
 
 export const checkRooms = defineTool({
@@ -46,7 +46,7 @@ export const checkRooms = defineTool({
     let bookingQuery = call.db
       .from("bookings")
       .select("room_type_id, check_in, check_out, status")
-      .neq("status", "canceled")
+      .not("status", "in", ENDED)
       .lt("check_in", checkOut)
       .gt("check_out", checkIn);
     if (room_type_id) bookingQuery = bookingQuery.eq("room_type_id", room_type_id);

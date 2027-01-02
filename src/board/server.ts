@@ -21,7 +21,7 @@ const checkInSchema = z.object({
 });
 const refusals = {
   not_found: "This booking no longer exists.",
-  wrong_status: "This booking is already checked in or canceled.",
+  wrong_status: "This booking is already checked in, checked out or canceled.",
   wrong_date: "Today is not within this stay.",
   room_occupied: "That room already has a guest.",
 };
@@ -71,6 +71,12 @@ export function boardHandler(store: ReturnType<typeof liveBoard> | ReturnType<ty
         const result = await store.checkIn(Number(arrival[1]), input.data.room_number, input.data.last_name);
         if (result === "ok") return res.writeHead(204).end();
         return res.writeHead(409, { "Content-Type": "application/json" }).end(JSON.stringify({ error: refusals[result] }));
+      }
+      const departure = /^\/board\/bookings\/(\d+)\/check-out$/.exec(path);
+      if (req.method === "POST" && departure && Number.isSafeInteger(Number(departure[1]))) {
+        if (req.headers["x-board-action"] !== "check-out") return res.writeHead(403).end();
+        const ok = await store.checkOut(Number(departure[1]));
+        return res.writeHead(ok ? 204 : 409).end();
       }
       return res.writeHead(404).end();
     } catch (error) {

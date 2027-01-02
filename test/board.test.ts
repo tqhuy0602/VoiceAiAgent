@@ -70,4 +70,12 @@ test("the front desk checks a guest in once, into a free room, during the stay",
   assert.equal(booking?.status, "checked_in");
   assert.equal(booking?.room_number, "1401");
   await refused(2086, { ...guest, room_number: "1402" }, /already checked in/);
+
+  const checkOut = (id: number, action = "check-out") =>
+    fetch(`${url}/bookings/${id}/check-out`, { method: "POST", headers: { "X-Board-Action": action } });
+  assert.equal((await checkOut(2086, "check-in")).status, 403);
+  assert.equal((await checkOut(2085)).status, 409);
+  assert.equal((await checkOut(2086)).status, 204);
+  assert.equal((await checkOut(2086)).status, 409);
+  assert.equal(booking?.status, "checked_out");
 });

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isSameName, NO_BOOKING, normalizePhoneNumber } from "./room-helpers.ts";
+import { ENDED, isSameName, NO_BOOKING, normalizePhoneNumber } from "./room-helpers.ts";
 import { defineTool, ToolRefusal } from "./tool.ts";
 
 export const getBookings = defineTool({
@@ -9,10 +9,10 @@ export const getBookings = defineTool({
     phone_number: z.string().describe("Phone number used when holding the room"),
     guest_name: z.string().describe("Full name on the booking, as the caller says it"),
     booking_number: z.number().int().optional().describe("Leave out to list all active bookings"),
-    include_canceled: z.boolean().default(false).describe("Include canceled bookings when listing"),
+    include_past: z.boolean().default(false).describe("Also list canceled bookings and finished stays"),
   }),
 
-  async run({ phone_number, guest_name, booking_number, include_canceled }, call) {
+  async run({ phone_number, guest_name, booking_number, include_past }, call) {
     const phoneNumber = normalizePhoneNumber(phone_number);
 
     let query = call.db
@@ -22,8 +22,8 @@ export const getBookings = defineTool({
 
     if (booking_number !== undefined) {
       query = query.eq("id", booking_number);
-    } else if (!include_canceled) {
-      query = query.neq("status", "canceled");
+    } else if (!include_past) {
+      query = query.not("status", "in", ENDED);
     }
 
     const { data } = await query.throwOnError();

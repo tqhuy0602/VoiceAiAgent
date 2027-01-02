@@ -15,6 +15,7 @@ export const checkGuest = defineTool({
       .from("guests")
       .select("id, room_number, last_name")
       .eq("room_number", room_number.trim())
+      .is("checked_out_at", null)
       .maybeSingle()
       .throwOnError();
 

@@ -55,6 +55,7 @@ form { display:flex; align-items:flex-end; gap:12px; flex-wrap:wrap; margin-top:
 form label { flex:1 1 120px; font-size:13px; color:var(--muted) }
 form input { border:1px solid #d4d8d7; border-radius:7px; padding:9px 11px; margin-top:3px }
 form input:focus-visible { outline:3px solid #b98d48 }
+.leave { display:flex; margin-top:14px }
 button { border:1px solid var(--navy); border-radius:7px; background:var(--navy); color:white; font-weight:600; padding:9px 15px; cursor:pointer }
 button.secondary { background:white; color:var(--navy) }
 button:hover { background:#26506a; color:white }

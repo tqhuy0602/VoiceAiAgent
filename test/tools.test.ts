@@ -100,6 +100,23 @@ test("the allergies are read back before an order is saved", async () => {
   assert.deepEqual([result.allergies, result.other_allergies], [["soy"], "kiwi"]);
 });
 
+test("a guest who has left cannot order, and the next guest in that room can", async () => {
+  const { checkIn, use, tables } = startCall();
+  tables.guests![0]!.checked_out_at = "2027-01-09T15:00:00Z";
+  assert.match((await checkIn()).error, /No guest matches/);
+  tables.guests!.push({ id: 3, room_number: "1208", last_name: "Walsh" });
+  assert.equal((await use("check_guest", { room_number: "1208", last_name: "Walsh" })).ok, true);
+});
+
+test("a stay that ended early frees the room", async () => {
+  const { book, use, tables } = startCall();
+  const stay = { check_in: BOOKING.check_in, check_out: BOOKING.check_out, num_guests: 2, room_type_id: BOOKING.room_type_id };
+  await book();
+  assert.equal((await use("check_rooms", stay)).result.rooms[0].available_rooms, 1);
+  tables.bookings![0]!.status = "checked_out";
+  assert.equal((await use("check_rooms", stay)).result.rooms[0].available_rooms, 2);
+});
+
 test("one yes saves one order", async () => {
   const { checkIn, order, use, tables } = startCall();
   await checkIn();

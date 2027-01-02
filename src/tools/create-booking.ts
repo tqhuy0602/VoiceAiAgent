@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type BookingDateSpan, countPeakOccupancy, normalizePhoneNumber, parseAndValidateStay } from "./room-helpers.ts";
+import { type BookingDateSpan, countPeakOccupancy, ENDED, normalizePhoneNumber, parseAndValidateStay } from "./room-helpers.ts";
 import { defineTool, ToolRefusal } from "./tool.ts";
 
 /**
@@ -50,7 +50,7 @@ export const createBooking = defineTool({
       .from("bookings")
       .select("check_in, check_out, status")
       .eq("room_type_id", room.id)
-      .neq("status", "canceled")
+      .not("status", "in", ENDED)
       .lt("check_in", checkOut)
       .gt("check_out", checkIn)
       .throwOnError();

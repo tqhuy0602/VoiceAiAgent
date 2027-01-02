@@ -27,7 +27,8 @@ Use `BOARD_PORT` to override the port.
   at the displayed stage can advance. Once preparation starts, the agent rejects changes and cancellations.
 - **Check in** appears on a held or confirmed booking during its stay. The front desk enters the room number
   and last name. The guest can then call to order food, because `check_guest` finds them. A room that already
-  has a guest is refused. There is no check-out yet, so a room stays taken until its guest is removed by hand.
+  has a guest is refused.
+- **Check out** ends the stay. The guest can no longer order by phone, and the room is free again.
 - The server binds to loopback only. It displays guest contact information and has no staff login.
   Keep it local and separate from any public Twilio webhook or tunnel.
 

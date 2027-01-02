@@ -42,11 +42,17 @@ export function demoBoard() {
       if (!row) return "not_found";
       if (!["held", "confirmed"].includes(row.status)) return "wrong_status";
       if (date(0) < row.check_in || date(0) >= row.check_out) return "wrong_date";
-      const occupied = [...orders.map(o => o.guests.room_number), ...bookings.map(b => b.room_number)];
+      const occupied = [...orders.map(o => o.guests.room_number), ...bookings.filter(b => b.status === "checked_in").map(b => b.room_number)];
       if (occupied.includes(roomNumber)) return "room_occupied";
       row.status = "checked_in";
       row.room_number = roomNumber;
       return "ok";
+    },
+    async checkOut(id: number) {
+      const row = bookings.find(b => b.id === id && b.status === "checked_in");
+      if (!row) return false;
+      row.status = "checked_out";
+      return true;
     },
   };
 }
