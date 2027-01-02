@@ -42,8 +42,10 @@ export function fakeDatabase() {
     ],
     bookings: [],
   };
-  /** Name a table here to make inserts into it fail. */
+  /** Name a table or a function here to make inserts into it, or calls to it, fail. */
   const broken = new Set<string>();
+  /** Name a room type here to make hold_room find it sold out, as when another call takes the last room. */
+  const soldOut = new Set<string>();
   let nextId = 1001;
 
   const reply = (status: number, body: unknown) =>
@@ -56,6 +58,30 @@ export function fakeDatabase() {
       ([column]) => column !== "select" && column !== "order" && column !== "limit",
     );
     const matches = (row: Row) => filters.every(([column, expr]) => matchesFilter(row[column], expr));
+
+    // Simple versions of the functions in supabase/schema.sql.
+    if (url.pathname.includes("/rpc/")) {
+      const input = JSON.parse(String(init?.body));
+      if (broken.has(name)) return reply(500, { message: `${name} is broken` });
+      if (name === "hold_room") {
+        if (soldOut.has(input.p_room_type_id)) return reply(200, null);
+        const booking = Object.fromEntries(Object.entries(input).map(([key, value]) => [key.slice(2), value]));
+        tables.bookings!.push({ id: nextId, status: "held", nights: (Date.parse(input.p_check_out) - Date.parse(input.p_check_in)) / 86_400_000, ...booking });
+        return reply(200, nextId++);
+      }
+      if (name === "change_order") {
+        const order = tables.orders!.find((o) => o.id === input.p_order_id && o.guest_id === input.p_guest_id && o.status === "received");
+        if (!order) return reply(200, false);
+        Object.assign(order, { allergies: input.p_allergies, other_allergies: input.p_other_allergies, deliver_at: input.p_deliver_at });
+        if (input.p_items) {
+          tables.order_items = tables.order_items!.filter((item) => item.order_id !== order.id);
+          tables.order_items.push(...input.p_items.map((item: Row) => ({ id: nextId++, order_id: order.id, ...item })));
+        }
+        return reply(200, true);
+      }
+      return reply(404, { message: `There is no function ${name}` });
+    }
+
     let rows = tables[name]!.filter(matches);
 
     if (init?.method === "POST") {
@@ -64,7 +90,6 @@ export function fakeDatabase() {
       rows = [body].flat().map((row: Row) => ({
         id: nextId++,
         ...(name === "orders" && { status: "received" }),
-        ...(name === "bookings" && { status: "held" }),
         ...row,
       }));
       tables[name]!.push(...rows);
@@ -83,5 +108,5 @@ export function fakeDatabase() {
     auth: { persistSession: false },
     global: { fetch: answer },
   });
-  return { db, tables, broken };
+  return { db, tables, broken, soldOut };
 }

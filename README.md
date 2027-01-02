@@ -105,7 +105,7 @@ The LLM does not touch the database. It asks for a tool, and `callTool` in `src/
 
 ## Run it
 
-Use Node.js 22.18 or later. Run `supabase/schema.sql` in Supabase SQL Editor to create the room booking tables (`room_types`, `bookings`) and sample room types. Copy `.env.example` to `.env` and fill it in, then:
+Use Node.js 22.18 or later. Run `supabase/schema.sql` in Supabase SQL Editor to create the room booking tables (`room_types`, `bookings`), sample room types and the database functions that the tools and the board call. Run it again whenever it changes. Copy `.env.example` to `.env` and fill it in, then:
 
 ```bash
 npm install

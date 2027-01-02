@@ -1,6 +1,6 @@
 -- Room booking tables and sample data for Hotel Voice Agent.
 -- Run this once in the Supabase SQL Editor (safe to re-run).
--- The guests table must already exist. Older room_types and bookings tables are upgraded and keep their rows.
+-- The guests, orders and order_items tables must already exist. Older room_types and bookings tables are upgraded and keep their rows.
 
 create table if not exists room_types (
   id text primary key,
@@ -80,6 +80,10 @@ create index if not exists idx_bookings_room_dates
 create index if not exists idx_bookings_phone
   on bookings (phone_number);
 
+-- Only our server may read these tables. It uses the secret key, which row level security does not limit.
+alter table room_types enable row level security;
+alter table bookings enable row level security;
+
 -- Sample data, only for a hotel that has no room types yet.
 insert into room_types (id, name, description, max_guests, price_per_night_usd, total_rooms, is_available)
 select * from (values
@@ -88,6 +92,65 @@ select * from (values
   ('harbor_suite', 'Harbor Grand Suite', 'Separate living room, panoramic harbor view, butler service', 4, 580, 2, true)
 ) as sample
 where not exists (select from room_types);
+
+-- Holds a room and returns the booking number, or null when the room type is sold out for those dates.
+-- Locking the room type makes two calls for the last room take turns, so only one of them gets it.
+create or replace function hold_room(
+  p_room_type_id text, p_guest_id bigint, p_guest_name text, p_phone_number text, p_check_in date,
+  p_check_out date, p_num_guests integer, p_total_usd numeric, p_special_requests text
+)
+returns bigint
+language plpgsql
+set search_path = public
+as $$
+declare
+  rooms integer;
+  busiest_night integer;
+  booking_number bigint;
+begin
+  select total_rooms into rooms from room_types where id = p_room_type_id and is_available for update;
+  if not found then return null; end if;
+
+  select max(taken) into busiest_night from (
+    select count(b.id) as taken
+    from generate_series(0, p_check_out - p_check_in - 1) as n
+    left join bookings b on b.room_type_id = p_room_type_id and b.status <> 'canceled'
+      and b.check_in <= p_check_in + n and b.check_out > p_check_in + n
+    group by n
+  ) as nights;
+  if busiest_night >= rooms then return null; end if;
+
+  insert into bookings (room_type_id, guest_id, guest_name, phone_number, check_in, check_out,
+                        num_guests, nights, total_usd, special_requests)
+  values (p_room_type_id, p_guest_id, p_guest_name, p_phone_number, p_check_in, p_check_out,
+          p_num_guests, p_check_out - p_check_in, p_total_usd, p_special_requests)
+  returning id into booking_number;
+  return booking_number;
+end $$;
+
+-- Changes a food order and its dishes together, or not at all. Returns false once the kitchen has started it.
+-- Leave p_items null to keep the current dishes.
+create or replace function change_order(
+  p_order_id bigint, p_guest_id bigint, p_allergies text[], p_other_allergies text, p_deliver_at timestamptz, p_items jsonb
+)
+returns boolean
+language plpgsql
+set search_path = public
+as $$
+begin
+  -- This also locks the order, so the kitchen cannot start it until the dishes are saved.
+  update orders set allergies = p_allergies, other_allergies = p_other_allergies, deliver_at = p_deliver_at
+  where id = p_order_id and guest_id = p_guest_id and status = 'received';
+  if not found then return false; end if;
+
+  if jsonb_typeof(p_items) = 'array' then
+    delete from order_items where order_id = p_order_id;
+    insert into order_items (order_id, menu_item_id, quantity, note, unit_price_usd)
+    select p_order_id, menu_item_id, quantity, note, unit_price_usd
+    from jsonb_to_recordset(p_items) as item(menu_item_id text, quantity integer, note text, unit_price_usd numeric);
+  end if;
+  return true;
+end $$;
 
 -- Checks a guest in: gives the booking a room number and adds the guest, so they can order food by phone.
 -- Everything happens in one transaction. Returns 'ok', or the reason it was refused.
@@ -115,6 +178,10 @@ begin
   return 'ok';
 end $$;
 
--- Only our server may check guests in, not the public API keys.
+-- Only our server may call these functions, not the public API keys.
+revoke execute on function hold_room(text, bigint, text, text, date, date, integer, numeric, text) from public, anon, authenticated;
+revoke execute on function change_order(bigint, bigint, text[], text, timestamptz, jsonb) from public, anon, authenticated;
 revoke execute on function check_in_booking(bigint, text, text, date) from public, anon, authenticated;
+grant execute on function hold_room(text, bigint, text, text, date, date, integer, numeric, text) to service_role;
+grant execute on function change_order(bigint, bigint, text[], text, timestamptz, jsonb) to service_role;
 grant execute on function check_in_booking(bigint, text, text, date) to service_role;

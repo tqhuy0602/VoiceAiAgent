@@ -218,7 +218,7 @@ test("update_order checks allergens even when dishes are unchanged, and refuses 
   assert.match((await use("update_order", { order_number, deliver_in_minutes: 45, confirmed: false })).error, /preparing/);
 });
 
-test("update_order keeps original items intact if inserting new items fails", async (t) => {
+test("update_order changes nothing if saving fails", async (t) => {
   t.mock.method(console, "error", () => {});
   const { checkIn, order, use, call, broken, tables } = startCall();
   await checkIn();
@@ -227,7 +227,7 @@ test("update_order keeps original items intact if inserting new items fails", as
   const change = { order_number, items: [{ menu_item_id: "fruit_plate", quantity: 1 }] };
   await use("update_order", { ...change, confirmed: false });
   call.turn += 1;
-  broken.add("order_items");
+  broken.add("change_order");
 
   assert.equal((await use("update_order", { ...change, confirmed: true })).ok, false);
   const items = tables.order_items!.filter((row) => row.order_id === order_number);
@@ -290,6 +290,13 @@ test("create_booking attaches guest_id when checked in", async () => {
   const { result } = await book();
   assert.equal(result.saved, true);
   assert.equal(tables.bookings![0]!.guest_id, 1);
+});
+
+test("create_booking is refused when another call takes the last room first", async () => {
+  const { book, soldOut, tables } = startCall();
+  soldOut.add(BOOKING.room_type_id);
+  assert.match((await book()).error, /just sold out/);
+  assert.equal(tables.bookings!.length, 0);
 });
 
 test("get_bookings and cancel_booking verify phone number and release room inventory", async () => {

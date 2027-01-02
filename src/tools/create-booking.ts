@@ -92,28 +92,25 @@ export const createBooking = defineTool({
     }
 
     call.pendingBooking = undefined;
-    const { data: saved } = await call.db
-      .from("bookings")
-      .insert({
-        room_type_id: room.id,
-        guest_id: call.guest?.id ?? null,
-        guest_name: guestName,
-        phone_number: phoneNumber,
-        check_in: checkIn,
-        check_out: checkOut,
-        num_guests: booking.num_guests,
-        nights,
-        total_usd: totalUsd,
-        special_requests: specialRequests ?? null,
-        status: "held",
+    // The database checks the rooms again and saves in one step, so two calls cannot both get the last room.
+    const { data: bookingNumber } = await call.db
+      .rpc("hold_room", {
+        p_room_type_id: room.id,
+        p_guest_id: call.guest?.id ?? null,
+        p_guest_name: guestName,
+        p_phone_number: phoneNumber,
+        p_check_in: checkIn,
+        p_check_out: checkOut,
+        p_num_guests: booking.num_guests,
+        p_total_usd: totalUsd,
+        p_special_requests: specialRequests ?? null,
       })
-      .select("id")
-      .single()
       .throwOnError();
+    if (bookingNumber === null) throw new ToolRefusal(`${room.name} has just sold out for those dates.`);
 
     return {
       saved: true,
-      booking_number: saved.id,
+      booking_number: bookingNumber,
       status: "held",
       ...summary,
     };

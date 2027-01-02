@@ -53,7 +53,7 @@ export const updateOrder = defineTool({
 
     const { data: existingItems } = await call.db
       .from("order_items")
-      .select("id, order_id, menu_item_id, quantity, note, unit_price_usd")
+      .select("menu_item_id, quantity, note, unit_price_usd")
       .eq("order_id", order_number)
       .throwOnError();
 
@@ -125,21 +125,27 @@ export const updateOrder = defineTool({
         ? new Date(now.getTime() + deliver_in_minutes * 60_000).toISOString()
         : existing.deliver_at;
 
-    // Atomic check-and-update on status = 'received' so the kitchen cannot start in between.
-    const { data: updatedRows } = await call.db
-      .from("orders")
-      .update({
-        allergies: finalAllergies,
-        other_allergies: finalOtherAllergies,
-        deliver_at: nextDeliverAt,
+    // The database checks the status and saves everything in one step, so the kitchen cannot start in between.
+    const { data: updated } = await call.db
+      .rpc("change_order", {
+        p_order_id: order_number,
+        p_guest_id: guest.id,
+        p_allergies: finalAllergies,
+        p_other_allergies: finalOtherAllergies,
+        p_deliver_at: nextDeliverAt,
+        p_items:
+          requestedItems === undefined
+            ? null
+            : finalItems.map(({ menu_item_id, quantity, note, unit_price_usd }) => ({
+                menu_item_id,
+                quantity,
+                note: note ?? null,
+                unit_price_usd,
+              })),
       })
-      .eq("id", order_number)
-      .eq("guest_id", guest.id)
-      .eq("status", "received")
-      .select("id")
       .throwOnError();
 
-    if (!updatedRows.length) {
+    if (!updated) {
       const { data: current } = await call.db
         .from("orders")
         .select("status")
@@ -150,36 +156,6 @@ export const updateOrder = defineTool({
       throw new ToolRefusal(
         current ? `It cannot be changed. Its status is ${current.status}.` : "This room has no order with that number.",
       );
-    }
-
-    if (requestedItems !== undefined) {
-      // Insert new items before deleting old ones so a failed insert leaves existing items untouched.
-      const { error } = await call.db.from("order_items").insert(
-        finalItems.map(({ menu_item_id, quantity, note, unit_price_usd }) => ({
-          order_id: order_number,
-          menu_item_id,
-          quantity,
-          note: note ?? null,
-          unit_price_usd,
-        })),
-      );
-      if (error) {
-        await call.db
-          .from("orders")
-          .update({
-            allergies: existing.allergies,
-            other_allergies: existing.other_allergies,
-            deliver_at: existing.deliver_at,
-          })
-          .eq("id", order_number)
-          .eq("guest_id", guest.id);
-        throw error;
-      }
-
-      const oldItemIds = existingItems.map((item) => item.id).filter((id) => id !== undefined);
-      if (oldItemIds.length) {
-        await call.db.from("order_items").delete().in("id", oldItemIds).throwOnError();
-      }
     }
 
     return { updated: true, ...summary };
